@@ -47,7 +47,7 @@ export class Sound {
     add(osc('sine', 60), 0.030); add(osc('sawtooth', 119.7), 0.085, filter('bandpass', 480, 0.8)); add(osc('sawtooth', 120.3), 0.110, filter('bandpass', 1100, 1.4));
     add(osc('sawtooth', 240.4), 0.016, filter('highpass', 2200));
     // phone speakers play almost nothing below 500 Hz, so there the buzz is carried by its upper harmonics
-    if (this.phone) { add(osc('sawtooth', 119.8), 0.34, filter('bandpass', 1500, 0.9)); add(osc('sawtooth', 120.4), 0.24, filter('bandpass', 2700, 1.2)); }
+    if (this.phone) { add(osc('sawtooth', 119.8), 0.18, filter('bandpass', 1500, 0.9)); add(osc('sawtooth', 120.4), 0.13, filter('bandpass', 2700, 1.2)); }
     let y = 0; const air = c.createBufferSource(); air.buffer = buf(4, () => (y += ((r() * 2 - 1) - y) * 0.03)); air.loop = true; add(air, 0.10);
     const drift = osc('sine', 0.11), depth = c.createGain(); depth.gain.value = 0.18; drift.connect(depth).connect(this.hum.gain); drift.start();
     this.noise = buf(1, () => r() * 2 - 1);
