@@ -19,6 +19,10 @@ async function play(name, options, walk, part) {
   assert.equal(await p.locator('details[open]').count(), 1, 'opening a chapter closes the other one'); await shot('4-open');
   await p.click('summary:has-text("Chapter 6")'); assert.equal(await p.locator('details[open]').count(), 0, 'clicking the arrow again closes it');
   await p.click('summary:has-text("Chapter 6")'); assert.ok(await p.isDisabled('details[open] button:has-text("Test")'), 'the test is locked at first');
+  const testRow = 'details[open] button:has-text("Test")', code = async c => { await p.fill('#code', ''); await p.click('#code'); await p.keyboard.type(c); await p.keyboard.press('Enter'); };
+  await code('nope'); assert.ok(await p.isDisabled(testRow), 'a wrong code opens nothing'); await code('opentests'); assert.ok(await p.isEnabled(testRow), 'the code opens the test'); await shot('4-code');
+  await p.click(testRow); await p.waitForSelector('#say:not([hidden]) >> text=Next'); assert.equal(await p.evaluate(() => __proto.lesson.mode), 'test'); await p.evaluate(() => __proto.lesson.leave()); await p.click('#levels');
+  await code('opentests'); assert.ok(await p.isDisabled(testRow), 'the code again locks it');
   const { width: W, height: H } = p.viewportSize(), press = async (...v) => { const [x, y] = await p.evaluate(v => __proto.where(...v), v); await p.mouse.click(x * W, y * H); await p.waitForTimeout(500); };
   const view = v => p.waitForFunction(v => __proto.view === v && !__proto.lesson.busy, v, { timeout: 20000 }), log = () => p.evaluate(() => __proto.term.notes.join(' '));
   const answer = async sql => { await p.evaluate(s => { __proto.term.edit(s, s.length); }, sql); await p.keyboard.press('Enter'); await p.waitForFunction(() => /WRONG|CORRECT|stuck/.test(__proto.term.notes.join(' ')), null, { timeout: 30000 }); };

@@ -180,8 +180,10 @@ for (const c of CHAPTERS) {
     toggleMenu(false); lesson.open(c, i); lesson.save();
   }, () => [!l.show ? 'Soon' : lesson.isDone(c, i) ? 'Done' : '', false, lesson.mode && lesson.level === l]));
   row(list, 'Test', () => { toggleMenu(false); lesson.test(c); }, () => lesson.saved.passed.includes(c.name) ? ['Passed'] : lesson.canTest(c) ? ['Ready'] : [`Locked: finish all ${c.levels.length} first`, true]);
-  $('menu').append(d);
+  $('menu').insertBefore(d, $('cheat'));
 }
+const useCode = () => { $('codesays').textContent = lesson.enter($('code').value); $('code').value = ''; };
+$('usecode').onclick = useCode; $('code').onkeydown = e => { if (e.key === 'Enter') useCode(); };
 lesson.save();
 $('levels').onclick = () => { if (lesson.busy) return; if ($('menu').hidden) toggleMenu(true); else if (lesson.mode) { toggleMenu(false); go('seat'); } };
 $('dead').addEventListener('cancel', e => e.preventDefault());

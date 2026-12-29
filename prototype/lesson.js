@@ -2,7 +2,7 @@
 // In the test each wrong command is a shock, and the third one kills you.
 import { Grader } from './grader.js';
 import { wrap } from './terminal.js';
-const LIVES = 3, wait = ms => new Promise(r => setTimeout(r, ms));
+const LIVES = 3, CODE = 'OPENTESTS', wait = ms => new Promise(r => setTimeout(r, ms));
 
 export class Lesson {
   constructor(ui) {                                             // ui: term, sound, jake(), say, quiet, go, menu, zap, die, changed
@@ -12,7 +12,9 @@ export class Lesson {
   }
   save() { try { localStorage.setItem('sql-crt', JSON.stringify(this.saved)); } catch { /* as above */ } this.ui.changed(); }
   isDone(c, i) { return !!this.saved.done[c.name]?.includes(i); }
-  canTest(c) { return c.levels.every((l, i) => l.show && this.isDone(c, i)); }
+  canTest(c) { return c.levels.every((l, i) => l.show && (this.saved.open || this.isDone(c, i))); }
+  // for trying things out: the code opens every finished chapter's test, and typing it again locks them
+  enter(code) { if (code.trim().toUpperCase() !== CODE) return 'Wrong code.'; this.saved.open = !this.saved.open; this.save(); return this.saved.open ? 'All tests are open.' : 'Tests are locked again.'; }
   warm() { return this.engine ||= import('./vendor/pglite/index.js').then(async m => { const pg = new m.PGlite(); await pg.waitReady; return new Grader(pg); }).catch(e => { this.engine = null; throw e; }); }
   get number() { return this.chapter.name.split(' ')[1]; }
 

@@ -51,6 +51,9 @@ dialog button{width:100%}
 #dead h2{font-size:72px;line-height:1;color:#c8452f}
 #dead div{display:flex;flex-wrap:wrap;gap:10px;justify-content:center}
 #dead button{width:auto}
+#cheat{display:flex;flex-wrap:wrap;align-items:center;gap:8px;margin-top:12px;font:20px/1 VT323,monospace}
+#code{flex:1;min-width:0;height:44px;box-sizing:border-box;padding:0 8px;font:inherit;color:#8dffae;background:#000;border:2px solid #8b8468;text-transform:uppercase}
+#cheat p{flex-basis:100%;margin:0;font:inherit;color:#8dffae}
 #menu li button:disabled{color:#8b8468;cursor:default;background:none}
 #load{position:fixed;inset:0;display:grid;place-content:center;background:#070806;font-size:28px;text-align:center}
 @media(max-width:640px){#menu{left:12px;top:auto;bottom:12px;transform:none;max-height:62%}#say{font-size:23px;bottom:46px}#menu:not([hidden])~#say{left:12px;right:12px;width:auto;top:70px;bottom:auto}#hint{font-size:19px}#title{font-size:56px}}
@@ -64,7 +67,7 @@ dialog button{width:100%}
 <dialog id="computer" aria-labelledby="best"><form method="dialog"><h2 id="best">Best on a computer</h2><p>You type a lot in this game. For the best experience, open it on a computer with a keyboard.</p><button>Play on phone anyway</button></form></dialog>
 <dialog id="dead" aria-labelledby="died"><h2 id="died">You died</h2><p>Three mistakes. Your sub-levels are still done.</p><div><button id="again">Take the test again</button><button id="giveup">Back to the levels</button></div></dialog>
 <nav hidden><button id="levels">Levels</button><span id="move" hidden><button value="ArrowLeft" aria-label="Cursor left">&lt;</button> <button value="ArrowRight" aria-label="Cursor right">&gt;</button></span><button id="mute">Sound: on</button></nav>
-<section id="menu" aria-label="Levels" hidden><h1>Where do you want to start?</h1></section>
+<section id="menu" aria-label="Levels" hidden><h1>Where do you want to start?</h1><div id="cheat"><p id="codesays" role="status"></p><label for="code">Code</label><input id="code" autocomplete="off" autocapitalize="characters" spellcheck="false" maxlength="20"><button id="usecode">Enter</button></div></section>
 <section id="say" aria-label="Jake" hidden><h2>Jake</h2><p aria-live="polite"></p><div></div></section>
 <p id="hint" hidden></p>
 <input id="kb" aria-label="Type on the computer" autocomplete="off" autocapitalize="characters" spellcheck="false" tabindex="-1">
