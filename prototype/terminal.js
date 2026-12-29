@@ -12,33 +12,46 @@ export class Terminal {
     this.canvas = document.createElement('canvas'); this.canvas.width = W; this.canvas.height = H; this.g = this.canvas.getContext('2d');
     this.cursor = true; this.busy = false; this.onRun = () => {}; this.load([], ['READY.', '']);
   }
-  load(head, log) { this.head = head; this.log = log; this.lines = []; this.line = ''; this.dirty = true; }        // lines: the earlier lines of an unfinished command
-  print(...rows) { this.log = [...this.log, ...rows.flatMap(r => r.length > COLS && !r.includes('  ') ? wrap(r) : [r])].slice(-60); this.dirty = true; }
-  table(names, rows) {
+  // From top to bottom: head (pinned), log, the command being written, then notes about it and the rows it returned.
+  load(head, log) { this.head = head; this.log = log; this.text = ''; this.pos = 0; this.note(''); }
+  note(message, names, rows) {
+    this.notes = wrap(message); this.output = []; this.dirty = true; if (!names?.length) return;
     const show = rows.slice(0, 5), room = Math.floor((COLS + 1) / names.length) - 1, w = names.map((n, i) => Math.min(Math.max(n.length, ...show.map(r => r[i].length)), Math.max(room, 3)));
     const cells = r => r.map((c, i) => c.slice(0, w[i]).padEnd(w[i])).join(' ').slice(0, COLS);
-    this.print(cells(names), w.map(n => '-'.repeat(n)).join(' ').slice(0, COLS), ...show.map(cells), ...(rows.length > 5 ? [`... ${rows.length} rows`] : []));
+    this.output = [cells(names), w.map(n => '-'.repeat(n)).join(' ').slice(0, COLS), ...show.map(cells), ...(rows.length > 5 ? [`... ${rows.length} rows`] : [])];
   }
-  type(ch) { if (this.busy || this.line.length >= 200) return; this.line += ch; this.dirty = true; }
-  back() { if (this.busy) return; if (!this.line && this.lines.length) { this.line = this.lines.pop(); this.log.pop(); } else this.line = this.line.slice(0, -1); this.dirty = true; }
+  // ---- editing: the command stays after a mistake, so only the wrong part needs changing
+  edit(text, pos) { if (this.busy || text.length > 600) return; this.text = text; this.pos = Math.max(0, Math.min(text.length, pos)); this.cursor = true; this.dirty = true; }
+  type(ch) { this.edit(this.text.slice(0, this.pos) + ch + this.text.slice(this.pos), this.pos + ch.length); }
+  back() { if (this.pos) this.edit(this.text.slice(0, this.pos - 1) + this.text.slice(this.pos), this.pos - 1); }
+  move(key) {
+    const { text, pos } = this, start = text.lastIndexOf('\n', pos - 1) + 1, end = (text + '\n').indexOf('\n', pos), col = pos - start;
+    if (key === 'Delete') return this.edit(text.slice(0, pos) + text.slice(pos + 1), pos);
+    const above = text.lastIndexOf('\n', start - 2) + 1, below = (text + '\n').indexOf('\n', end + 1);
+    const to = { ArrowLeft: pos - 1, ArrowRight: pos + 1, Home: start, End: end, ArrowUp: start ? Math.min(above + col, start - 1) : 0, ArrowDown: end < text.length ? Math.min(end + 1 + col, below) : text.length }[key]; this.edit(text, to);
+  }
   enter() {
-    if (this.busy) return; this.log.push((this.lines.length ? MORE : FIRST) + this.line); this.dirty = true;
-    if (this.line.trim() || this.lines.length) this.lines.push(this.line); this.line = '';
-    const sql = this.lines.join('\n'); if (!/;\s*$/.test(sql)) return;                 // no semicolon yet: carry on, on the next line
-    this.lines = []; if (sql.replace(/[;\s]/g, '')) this.onRun(sql);
+    if (this.busy) return; if (!/;\s*$/.test(this.text)) { if (this.text.trim()) this.type('\n'); return; }          // no semicolon yet: carry on, on the next line
+    if (this.text.replace(/[;\s]/g, '')) { this.pos = this.text.length; this.note(''); this.onRun(this.text); }
   }
   draw(time) {
     const on = time % 1.06 < 0.62; if (on !== this.cursor) { this.cursor = on; this.dirty = true; }
     if (!this.dirty) return false; this.dirty = false;
-    const g = this.g, body = [];
-    for (const l of [...this.log, this.busy ? '' : (this.lines.length ? MORE : FIRST) + this.line + '\u0001']) for (let i = 0; i < Math.max(1, l.length); i += COLS) body.push(l.slice(i, i + COLS));
+    const g = this.g, fold = l => { const out = []; for (let i = 0; i < Math.max(1, l.length); i += COLS) out.push(l.slice(i, i + COLS)); return out; };
+    const body = this.log.flatMap(fold), room = ROWS - this.head.length; let at = 0, row = 0, col = 0;
+    this.text.split('\n').forEach((line, i) => {                  // every line starts with a prompt of 5 characters
+      if (this.pos >= at && this.pos <= at + line.length) { const c = this.pos - at + FIRST.length; row = body.length + Math.floor(c / COLS); col = c % COLS; }
+      body.push(...fold((i ? MORE : FIRST) + line)); at += line.length + 1;
+    });
+    if (row === body.length) body.push(''); body.push(...this.notes);
+    let top = Math.max(0, body.length - room); if (row < top) top = row; body.push(...this.output);
     g.fillStyle = '#000'; g.fillRect(0, 0, W, H);
     g.font = SIZE + 'px VT323, monospace'; g.textBaseline = 'top'; g.fillStyle = '#fff';
-    const cw = g.measureText('M').width;
-    [...this.head, ...body.slice(-(ROWS - this.head.length))].forEach((row, i) => {
-      const y = TOP + i * LINE, c = row.indexOf('\u0001'); g.fillText(c < 0 ? row : row.slice(0, c), LEFT, y);
-      if (c >= 0 && on) g.fillRect(LEFT + c * cw, y + 3, cw - 2, SIZE - 8);
-    });
+    const cw = g.measureText('M').width, shown = [...this.head, ...body.slice(top, top + room)]; shown.forEach((r, i) => g.fillText(r, LEFT, TOP + i * LINE));
+    if (on && !this.busy) {
+      const i = this.head.length + row - top, x = LEFT + col * cw, y = TOP + i * LINE; g.fillRect(x, y + 3, cw - 1, SIZE - 8);
+      g.fillStyle = '#000'; g.fillText(shown[i][col] || '', x, y);
+    }
     return true;
   }
 }

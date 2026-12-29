@@ -20,24 +20,27 @@ async function play(name, options, walk, part) {
   await p.click('summary:has-text("Chapter 6")'); assert.equal(await p.locator('details[open]').count(), 0, 'clicking the arrow again closes it');
   await p.click('summary:has-text("Chapter 6")'); assert.ok(await p.isDisabled('details[open] button:has-text("Test")'), 'the test is locked at first');
   const { width: W, height: H } = p.viewportSize(), press = async (...v) => { const [x, y] = await p.evaluate(v => __proto.where(...v), v); await p.mouse.click(x * W, y * H); await p.waitForTimeout(500); };
-  const view = v => p.waitForFunction(v => __proto.view === v && !__proto.lesson.busy, v, { timeout: 20000 }), log = () => p.evaluate(() => __proto.term.log.join('\n'));
-  const answer = async sql => { await p.evaluate(s => { __proto.term.line = s; }, sql); await p.keyboard.press('Enter'); await p.waitForFunction(() => /WRONG|CORRECT|stuck/.test(__proto.term.log.join()), null, { timeout: 30000 }); };
+  const view = v => p.waitForFunction(v => __proto.view === v && !__proto.lesson.busy, v, { timeout: 20000 }), log = () => p.evaluate(() => __proto.term.notes.join(' '));
+  const answer = async sql => { await p.evaluate(s => { __proto.term.edit(s, s.length); }, sql); await p.keyboard.press('Enter'); await p.waitForFunction(() => /WRONG|CORRECT|stuck/.test(__proto.term.notes.join(' ')), null, { timeout: 30000 }); };
   const right = 'CREATE TABLE DEPT_LOCATIONS (Dnumber INT NOT NULL, Dlocation VARCHAR(15) NOT NULL);';
   if (part === 'learn') {
     await p.click('text=1. Create a table'); assert.ok(await p.isHidden('#menu')); await p.waitForTimeout(1500); await shot('5-explain');
     await p.click('text=Next'); await p.click('text=Next'); await p.click('text=Try it'); await p.click('text=To the screen'); await p.waitForTimeout(700); assert.equal(await is('view'), 'screen');
     await press(0, 1.1, -0.49); assert.equal(await is('view'), 'seat', 'pressing the screen again leans back'); await press(0, 1.1, -0.49); assert.equal(await is('view'), 'screen', 'pressing the screen focuses it');
     await p.keyboard.type('create table x'); await p.keyboard.press('Enter'); await p.keyboard.type('(a int);'); await p.keyboard.press('Enter');
-    await p.waitForFunction(() => /WRONG/.test(__proto.term.log.join()), null, { timeout: 30000 }); assert.match(await log(), /no table called/); assert.equal(await is('view'), 'screen', 'no shock in practice'); await shot('6-wrong');
+    await p.waitForFunction(() => /WRONG/.test(__proto.term.notes.join(' ')), null, { timeout: 30000 }); assert.match(await log(), /no table called/); assert.equal(await is('view'), 'screen', 'no shock in practice'); await shot('6-wrong');
     await p.keyboard.press('Escape'); assert.equal(await is('view'), 'seat'); await press(0.86, 1.3, -1.0); assert.equal(await is('view'), 'jake'); await p.click('text=Hint'); await says(/^Put a comma/); await shot('7-hint');
-    await p.click('text=To the screen'); await p.evaluate(() => { __proto.term.log = []; }); await answer(right); assert.match(await log(), /CORRECT/); await view('seat'); await says(/Next: Keys and rules/); await shot('8-next');
+    await p.click('text=To the screen'); await p.evaluate(() => { __proto.term.note(''); }); await answer(right.replace('15) NOT NULL', '15)'));
+    assert.match(await log(), /Dlocation can still be empty/); assert.equal(await p.evaluate(() => __proto.term.text), right.replace('15) NOT NULL', '15)'), 'the command stays after a mistake'); await shot('7-fix');
+    await p.keyboard.press('ArrowLeft'); await p.keyboard.press('ArrowLeft'); if (options.hasTouch) { await p.tap('[value=ArrowLeft]'); await p.tap('[value=ArrowRight]'); }
+    await p.keyboard.type(' NOT NULLX'); await p.keyboard.press('Backspace'); assert.equal(await p.evaluate(() => __proto.term.text), right); await p.keyboard.press('Enter'); await p.waitForFunction(() => /CORRECT/.test(__proto.term.notes.join(' '))); await view('seat'); await says(/Next: Keys and rules/); await shot('8-next');
     await p.click('#say >> text=Levels'); assert.match(await p.textContent('button:has-text("1. Create a table")'), /Done/); await p.reload(); await p.waitForFunction('window.__proto?.ready'); assert.deepEqual(await p.evaluate(() => __proto.lesson.saved.done), { 'Chapter 6': [0] }, 'progress is saved');
   } else {
     await p.click('details[open] button:has-text("2. Keys")'); await p.evaluate(() => { const { lesson } = __proto; lesson.saved.done['Chapter 6'] = [0, 2, 3, 4, 5, 6, 7]; lesson.i = 1; lesson.finish(); });
     await says(/Now I test you/); await p.click('#say >> text=Take the test'); await p.waitForTimeout(1000); await shot('9-pocket'); await p.waitForSelector('#say:not([hidden]) >> text=Next', { timeout: 20000 }); await p.waitForTimeout(1800); await shot('9-device');
     await p.click('text=Next'); await p.click('text=Start the test'); const tasks = await p.evaluate(() => __proto.lesson.questions.map(t => t.answer + ';'));
     const miss = async n => { await answer('SELECT 1;'); await p.waitForFunction(() => __proto.jake.pressed > 0 && __proto.lesson.strikes && __proto.view === 'jake', null, { timeout: 20000 }); if (n === 1) { await p.waitForTimeout(230); await shot('10-shock'); } };
-    for (const n of part === 'die' ? [1, 2] : [1]) { await miss(n); await p.click('text=To the screen', { timeout: 20000 }); assert.equal(await p.evaluate(() => __proto.lesson.strikes), n); await p.evaluate(() => { __proto.term.log = []; }); }
+    for (const n of part === 'die' ? [1, 2] : [1]) { await miss(n); await p.click('text=To the screen', { timeout: 20000 }); assert.equal(await p.evaluate(() => __proto.lesson.strikes), n); assert.equal(await p.evaluate(() => __proto.term.text), 'SELECT 1;', 'the command survives a shock'); await p.evaluate(() => { __proto.term.note(''); }); }
     if (part === 'die') {
       await p.waitForTimeout(600); await shot('11-screen'); await miss(3); await p.waitForSelector('#dead[open]', { timeout: 20000 }); await p.waitForTimeout(300); await shot('12-dead');
       await p.click('text=Take the test again'); assert.deepEqual(await p.evaluate(() => [__proto.lesson.strikes, __proto.lesson.q, __proto.view]), [0, 0, 'screen']);

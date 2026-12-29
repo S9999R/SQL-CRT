@@ -26,7 +26,7 @@ export class Lesson {
   }
   practice() {
     const { ui, level } = this, first = !Object.keys(this.saved.done).length && !this.step; this.mode = 'practice'; this.show(level.practice[this.step], `${this.number}.${this.i + 1}  YOUR TURN` + (level.practice.length > 1 ? `  ${this.step + 1}/${level.practice.length}` : ''));
-    if (first) ui.say('Your turn. Type the command on the computer. End it with a semicolon, then press Enter. Mistakes are fine here.', { 'To the screen': () => ui.go('screen') }); else ui.go('screen');
+    if (first) ui.say('Your turn. Type the command on the computer. End it with a semicolon, then press Enter. Mistakes are fine here: the command stays, so you only fix the wrong part.', { 'To the screen': () => ui.go('screen') }); else ui.go('screen');
   }
   show(task, title) { this.task = task; this.ui.term.load([title, ...wrap(task.ask), ...wrap(task.tables || ''), '-'.repeat(41)], []); }
   finish() { const d = this.saved.done[this.chapter.name] ||= []; if (!d.includes(this.i)) d.push(this.i); this.mode = 'done'; this.save(); this.next(); }
@@ -59,7 +59,7 @@ export class Lesson {
     await wait(1100); if (turn !== this.turn) return; ui.go('jake'); await wait(900); if (turn !== this.turn) return;
     ui.jake().press(); await wait(180); ui.zap(last ? 1.6 : 0.8); await wait(last ? 1500 : 1000); if (turn !== this.turn) return;
     if (last) return ui.die();
-    this.busy = ui.term.busy = false; ui.say(this.strikes === 1 ? 'That is one. Two left.' : 'That is two. One more and you are dead.', { 'To the screen': () => ui.go('screen') }, null);
+    this.busy = ui.term.busy = false; ui.say(this.strikes === 1 ? 'That is one. Two left. Your command is still there. Fix it.' : 'That is two. One more and you are dead. Fix it.', { 'To the screen': () => ui.go('screen') }, null);
   }
   pass() {
     const { ui, chapter } = this; if (!this.saved.passed.includes(chapter.name)) this.saved.passed.push(chapter.name);
@@ -69,13 +69,13 @@ export class Lesson {
   // ---- a command from the keyboard
   async run(sql) {
     const { term, sound } = this.ui, turn = this.turn;
-    if (this.mode !== 'practice' && this.mode !== 'test') return term.print(this.mode === 'explain' ? 'Click Jake and pick "Try it" first.' : 'Click Jake to go on.');
+    if (this.mode !== 'practice' && this.mode !== 'test') return term.note(this.mode === 'explain' ? 'Click Jake and pick "Try it" first.' : 'Click Jake to go on.');
     this.busy = term.busy = true; term.dirty = true; let r;
-    try { const grader = await this.warm(); r = await grader.check(this.task, sql); } catch (e) { console.warn(e); if (turn !== this.turn) return; this.busy = term.busy = false; return term.print('The computer is stuck. That did not count. Try again, or reload the page.'); }
+    try { const grader = await this.warm(); r = await grader.check(this.task, sql); } catch (e) { console.warn(e); if (turn !== this.turn) return; this.busy = term.busy = false; return term.note('The computer is stuck. That did not count. Try again, or reload the page.'); }
     if (turn !== this.turn) return; this.busy = term.busy = false;
-    if (r.names?.length) term.table(r.names, r.rows);
-    if (!r.ok) { term.print('WRONG. ' + r.why); if (this.mode === 'test') return this.strike(turn); return sound.wrong(); }
-    term.print('CORRECT.'); sound.right(); this.busy = term.busy = true; await wait(1100); if (turn !== this.turn) return; this.busy = term.busy = false;
+    term.note(r.ok ? 'CORRECT.' : 'WRONG. ' + r.why, r.names, r.rows);
+    if (!r.ok) { if (this.mode === 'test') return this.strike(turn); return sound.wrong(); }
+    sound.right(); this.busy = term.busy = true; await wait(1100); if (turn !== this.turn) return; this.busy = term.busy = false;
     if (this.mode === 'practice') return ++this.step < this.level.practice.length ? this.practice() : this.finish();
     if (++this.q < this.questions.length) this.question(); else this.pass();
   }

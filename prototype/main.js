@@ -98,7 +98,8 @@ const pan = code => keys[code] ? THREE.MathUtils.clamp((keys[code].y.x + 0.1) * 
 function press(code) { sound.start(); const k = keys[code]; if (k) k.held = true; sound.key(code, false, pan(code)); }
 function release(code) { const k = keys[code]; if (k) k.held = false; sound.key(code, true, pan(code)); }
 function tap(code) { press(code); setTimeout(() => release(code), 85); }
-function act(code, ch) { if (code === 'Backspace') term.back(); else if (code === 'Enter' || code === 'NumpadEnter') term.enter(); else if (ch) term.type(ch); }
+const EDIT = /^(Arrow(Left|Right|Up|Down)|Home|End|Delete)$/;
+function act(code, ch) { if (code === 'Backspace') term.back(); else if (code === 'Enter' || code === 'NumpadEnter') term.enter(); else if (EDIT.test(code)) term.move(code); else if (ch) term.type(ch); }
 
 addEventListener('keydown', e => {
   if (e.ctrlKey || e.metaKey || e.altKey || !e.code || e.code === 'Tab') return;
@@ -109,7 +110,7 @@ addEventListener('keydown', e => {
   if (e.key.length === 1 && view !== 'screen') go('screen');    // start typing and you lean in
   if (!e.repeat) press(e.code);                                 // holding a key down only clicks once, like a real one
   act(e.code, e.key.length === 1 ? e.key : '');
-  if (e.key.length === 1 || /^(Backspace|Enter|NumpadEnter|Arrow.*)$/.test(e.code)) e.preventDefault();
+  if (e.key.length === 1 || /^(Backspace|Enter|NumpadEnter)$/.test(e.code) || EDIT.test(e.code)) e.preventDefault();
 });
 addEventListener('keyup', e => { if (keys[e.code]?.held) release(e.code); });
 addEventListener('blur', () => { for (const k of Object.values(keys)) k.held = false; });
@@ -149,9 +150,9 @@ canvas.addEventListener('pointerup', e => {
 
 // ---- moving between the chair, the screen and Jake
 const click = phone ? 'Tap' : 'Click';
-const HINTS = { seat: `${click} the screen to type. ${click} Jake for help.`, screen: `${click} the screen again to lean back.`, jake: `${click} Jake again to turn away.` };
+const HINTS = { seat: `${click} the screen to type. ${click} Jake for help.`, screen: phone ? 'Tap the screen again to lean back.' : 'Arrow keys move the cursor. Click the screen again to lean back.', jake: `${click} Jake again to turn away.` };
 function go(to) {
-  view = to; look.yaw = look.pitch = 0; $('hint').textContent = HINTS[to]; quiet();
+  view = to; $('move').hidden = !phone || to !== 'screen'; look.yaw = look.pitch = 0; $('hint').textContent = HINTS[to]; quiet();
   if (to !== 'screen') $('kb').blur(); else if (phone) $('kb').focus();
 }
 
@@ -187,6 +188,7 @@ $('dead').addEventListener('cancel', e => e.preventDefault());
 $('again').onclick = () => { $('dead').close(); sound.silence(false); lesson.begin(); };
 $('giveup').onclick = () => { $('dead').close(); sound.silence(false); lesson.leave(); toggleMenu(true); quiet(); };
 addEventListener('click', () => { if (sound.ctx) sound.start(); });        // a phone pauses sound after a call or an app switch; any tap brings it back
+for (const b of $('move').children) { b.onpointerdown = e => e.preventDefault(); b.onclick = () => { tap(b.value); term.move(b.value); }; }      // phone keyboards have no arrows; keep theirs open
 $('mute').onclick = () => { sound.start(); sound.setMuted(!sound.muted); $('mute').textContent = 'Sound: ' + (sound.muted ? 'off' : 'on'); };
 
 // ---- walking in: [seconds, position, looking at]
