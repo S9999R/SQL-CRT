@@ -7,7 +7,8 @@ const server = http.createServer((q, r) => fs.readFile(path.join(root, q.url ===
 const browser = await playwright.chromium.launch({ args: ['--use-angle=swiftshader', '--enable-unsafe-swiftshader'] }), errors = [];
 async function play(name, options, walk, part) {
   const p = await browser.newPage(options); p.setDefaultTimeout(20000); p.on('pageerror', e => errors.push(name + ': ' + e.message)); p.on('console', m => m.type() === 'error' && errors.push(name + ': ' + m.text()));
-  const shot = async n => { if (out) await p.screenshot({ path: `${out}/${name}-${n}.png` }); }, is = k => p.evaluate(k => __proto[k], k), said = () => p.textContent('#say p');
+  const shot = async n => { if (out) await p.screenshot({ path: `${out}/${name}-${n}.png` }); }, is = k => p.evaluate(k => __proto[k], k);
+  const says = re => p.waitForFunction(r => new RegExp(r).test(document.querySelector('#say p').textContent), re.source);      // his lines appear letter by letter
   await p.goto(`http://127.0.0.1:${server.address().port}/`); await p.waitForFunction('window.__proto?.ready'); await p.waitForTimeout(300); await shot('1-hall');
   assert.equal(await p.isVisible('#computer'), !!options.hasTouch, 'only phones get the computer notice');
   if (options.hasTouch) { await shot('0-notice'); await p.tap('text=Play on phone anyway'); assert.ok(await p.isHidden('#computer')); }
@@ -28,12 +29,12 @@ async function play(name, options, walk, part) {
     await press(0, 1.1, -0.49); assert.equal(await is('view'), 'seat', 'pressing the screen again leans back'); await press(0, 1.1, -0.49); assert.equal(await is('view'), 'screen', 'pressing the screen focuses it');
     await p.keyboard.type('create table x'); await p.keyboard.press('Enter'); await p.keyboard.type('(a int);'); await p.keyboard.press('Enter');
     await p.waitForFunction(() => /WRONG/.test(__proto.term.log.join()), null, { timeout: 30000 }); assert.match(await log(), /no table called/); assert.equal(await is('view'), 'screen', 'no shock in practice'); await shot('6-wrong');
-    await p.keyboard.press('Escape'); assert.equal(await is('view'), 'seat'); await press(0.86, 1.3, -1.0); assert.equal(await is('view'), 'jake'); await p.click('text=Hint'); await p.waitForTimeout(900); assert.match(await said(), /^Put a comma/); await shot('7-hint');
-    await p.click('text=To the screen'); await p.evaluate(() => { __proto.term.log = []; }); await answer(right); assert.match(await log(), /CORRECT/); await view('seat'); await p.waitForTimeout(800); assert.match(await said(), /Next: Keys and rules/); await shot('8-next');
+    await p.keyboard.press('Escape'); assert.equal(await is('view'), 'seat'); await press(0.86, 1.3, -1.0); assert.equal(await is('view'), 'jake'); await p.click('text=Hint'); await says(/^Put a comma/); await shot('7-hint');
+    await p.click('text=To the screen'); await p.evaluate(() => { __proto.term.log = []; }); await answer(right); assert.match(await log(), /CORRECT/); await view('seat'); await says(/Next: Keys and rules/); await shot('8-next');
     await p.click('#say >> text=Levels'); assert.match(await p.textContent('button:has-text("1. Create a table")'), /Done/); await p.reload(); await p.waitForFunction('window.__proto?.ready'); assert.deepEqual(await p.evaluate(() => __proto.lesson.saved.done), { 'Chapter 6': [0] }, 'progress is saved');
   } else {
     await p.click('details[open] button:has-text("2. Keys")'); await p.evaluate(() => { const { lesson } = __proto; lesson.saved.done['Chapter 6'] = [0, 2, 3, 4, 5, 6, 7]; lesson.i = 1; lesson.finish(); });
-    await p.waitForTimeout(1200); assert.match(await said(), /Now I test you/); await p.click('#say >> text=Take the test'); await p.waitForTimeout(1000); await shot('9-pocket'); await p.waitForSelector('#say:not([hidden]) >> text=Next', { timeout: 20000 }); await p.waitForTimeout(1800); await shot('9-device');
+    await says(/Now I test you/); await p.click('#say >> text=Take the test'); await p.waitForTimeout(1000); await shot('9-pocket'); await p.waitForSelector('#say:not([hidden]) >> text=Next', { timeout: 20000 }); await p.waitForTimeout(1800); await shot('9-device');
     await p.click('text=Next'); await p.click('text=Start the test'); const tasks = await p.evaluate(() => __proto.lesson.questions.map(t => t.answer + ';'));
     const miss = async n => { await answer('SELECT 1;'); await p.waitForFunction(() => __proto.jake.pressed > 0 && __proto.lesson.strikes && __proto.view === 'jake', null, { timeout: 20000 }); if (n === 1) { await p.waitForTimeout(230); await shot('10-shock'); } };
     for (const n of part === 'die' ? [1, 2] : [1]) { await miss(n); await p.click('text=To the screen', { timeout: 20000 }); assert.equal(await p.evaluate(() => __proto.lesson.strikes), n); await p.evaluate(() => { __proto.term.log = []; }); }
