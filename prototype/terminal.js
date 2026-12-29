@@ -24,6 +24,10 @@ export class Terminal {
   edit(text, pos) { if (this.busy || text.length > 600) return; this.text = text; this.pos = Math.max(0, Math.min(text.length, pos)); this.cursor = true; this.dirty = true; }
   type(ch) { this.edit(this.text.slice(0, this.pos) + ch + this.text.slice(this.pos), this.pos + ch.length); }
   back() { if (this.pos) this.edit(this.text.slice(0, this.pos - 1) + this.text.slice(this.pos), this.pos - 1); }
+  wipe(forward) {                                                // Ctrl+Backspace and Ctrl+Delete: the whole word
+    const a = this.text.slice(0, this.pos), b = this.text.slice(this.pos);
+    if (forward) this.edit(a + b.replace(/^(\n|[^\S\n]*(\w+|[^\w\s]+)?)/, ''), this.pos); else { const left = a.replace(/(\n|(\w+|[^\w\s]+)?[^\S\n]*)$/, ''); this.edit(left + b, left.length); }
+  }
   move(key) {
     const { text, pos } = this, start = text.lastIndexOf('\n', pos - 1) + 1, end = (text + '\n').indexOf('\n', pos), col = pos - start;
     if (key === 'Delete') return this.edit(text.slice(0, pos) + text.slice(pos + 1), pos);

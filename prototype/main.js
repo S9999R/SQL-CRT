@@ -99,23 +99,24 @@ function press(code) { sound.start(); const k = keys[code]; if (k) k.held = true
 function release(code) { const k = keys[code]; if (k) k.held = false; sound.key(code, true, pan(code)); }
 function tap(code) { press(code); setTimeout(() => release(code), 85); }
 const EDIT = /^(Arrow(Left|Right|Up|Down)|Home|End|Delete)$/;
-function act(code, ch) { if (code === 'Backspace') term.back(); else if (code === 'Enter' || code === 'NumpadEnter') term.enter(); else if (EDIT.test(code)) term.move(code); else if (ch) term.type(ch); }
+function act(code, ch, word) { if (word) term.wipe(code === 'Delete'); else if (code === 'Backspace') term.back(); else if (code === 'Enter' || code === 'NumpadEnter') term.enter(); else if (EDIT.test(code)) term.move(code); else if (ch) term.type(ch); }
 
 addEventListener('keydown', e => {
-  if (e.ctrlKey || e.metaKey || e.altKey || !e.code || e.code === 'Tab') return;
+  const word = (e.ctrlKey || e.altKey) && !e.metaKey && /^(Backspace|Delete)$/.test(e.code);      // Alt is what a Mac uses
+  if ((e.ctrlKey || e.metaKey || e.altKey) && !word || !e.code || e.code === 'Tab') return;
   if (view === 'hall') { if (intro && !e.repeat) skip = true; return; }     // the door button handles its own keys
   if (lesson.busy || $('dead').open || $('computer').open) return;
   if (e.code === 'Escape') { if ($('menu').hidden) go('seat'); else if (lesson.mode) toggleMenu(false); return; }
   if (!$('menu').hidden || document.activeElement?.matches('button,summary') && /Enter|Space/.test(e.code)) return;
   if (e.key.length === 1 && view !== 'screen') go('screen');    // start typing and you lean in
   if (!e.repeat) press(e.code);                                 // holding a key down only clicks once, like a real one
-  act(e.code, e.key.length === 1 ? e.key : '');
+  act(e.code, e.key.length === 1 ? e.key : '', word);
   if (e.key.length === 1 || /^(Backspace|Enter|NumpadEnter)$/.test(e.code) || EDIT.test(e.code)) e.preventDefault();
 });
 addEventListener('keyup', e => { if (keys[e.code]?.held) release(e.code); });
 addEventListener('blur', () => { for (const k of Object.values(keys)) k.held = false; });
 $('kb').addEventListener('beforeinput', e => {
-  if (e.inputType === 'deleteContentBackward') { tap('Backspace'); term.back(); } else if (e.inputType === 'insertLineBreak') { tap('Enter'); term.enter(); }
+  if (e.inputType === 'deleteContentBackward') { tap('Backspace'); term.back(); } else if (e.inputType === 'deleteWordBackward') { tap('Backspace'); term.wipe(); } else if (e.inputType === 'insertLineBreak') { tap('Enter'); term.enter(); }
   else for (const c of e.data || '') { if (c >= ' ' && c <= '~') { tap(codeOf(c)); term.type(c); } }
   e.preventDefault();
 });
@@ -150,7 +151,7 @@ canvas.addEventListener('pointerup', e => {
 
 // ---- moving between the chair, the screen and Jake
 const click = phone ? 'Tap' : 'Click';
-const HINTS = { seat: `${click} the screen to type. ${click} Jake for help.`, screen: phone ? 'Tap the screen again to lean back.' : 'Arrow keys move the cursor. Click the screen again to lean back.', jake: `${click} Jake again to turn away.` };
+const HINTS = { seat: `${click} the screen to type. ${click} Jake for help.`, screen: phone ? 'Tap the screen again to lean back.' : 'Arrow keys move the cursor. Ctrl+Backspace deletes a word. Click the screen again to lean back.', jake: `${click} Jake again to turn away.` };
 function go(to) {
   view = to; $('move').hidden = !phone || to !== 'screen'; look.yaw = look.pitch = 0; $('hint').textContent = HINTS[to]; quiet();
   if (to !== 'screen') $('kb').blur(); else if (phone) $('kb').focus();

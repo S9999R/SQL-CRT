@@ -21,8 +21,36 @@ await no(L(2, 'test'), 'CREATE TABLE WORKS_ON (Essn CHAR(9), Pno INT PRIMARY KEY
 await no(L(3, 'test'), 'CREATE TABLE DEPENDENT (Essn CHAR(9) REFERENCES EMPLOYEE(Ssn), Dependent_name VARCHAR(15), PRIMARY KEY (Essn, Dependent_name));', /Deleting an employee is refused/);
 await no(L(4, 'practice'), 'SELECT Fname, Lname FROM EMPLOYEE WHERE Salary >= 30000;', /too many/);
 await no(L(4, 'practice'), 'SELECT Fname Lname FROM EMPLOYEE WHERE Salary > 30000;', /2 columns/);
-await no(L(4, 'practice'), 'SELEC Fname;', /syntax error/);
+await no(L(4, 'practice'), 'SELEC Fname;', /Did you mean SELECT/);
 await no(L(6, 'practice'), 'SELECT Dno FROM EMPLOYEE;', /too many/);
 await no(L(7, 'practice'), "SELECT Fname, Lname FROM EMPLOYEE WHERE Address LIKE '%Houston%' ORDER BY Fname;", /wrong order/);
 await no(L(8, 'practice', 2), 'DELETE FROM DEPENDENT;', /not what I asked/); await ok(L(8, 'practice', 2), L(8, 'practice', 2).answer);     // and the lost rows are back
+// broken commands, explained in plain words
+for (const [sql, why] of [
+  ["create table project (Pnumber int primary key, Dnum int foreign key (Dnum), reference DEPARTMENT (Dnumber) )", /comma before FOREIGN KEY/],
+  ["create table x (a int, foreign key (a), reference DEPARTMENT(Dnumber))", /Remove the comma after FOREIGN KEY/],
+  ["create table x (a int, foreign key (a) reference DEPARTMENT(Dnumber))", /mean REFERENCES/],
+  ["create table x (a int b int)", /comma before b/],
+  ["create table x (a int, b int", /not closed/],
+  ["create table x (a int, b int))", /one \) too many/],
+  ["create table x (a varchar 15)", /VARCHAR\(15\)/],
+  ["create table x (int a)", /a INT/],
+  ["selct * from employee", /mean SELECT/],
+  ["select fname from employee were salary > 3", /mean WHERE/],
+  ["select fname, from employee", /comma before FROM/],
+  ["select fname from employee where lname = Smith", /quotes: 'Smith'/],
+  ["select fname from employee where lname = John Smith", /'John'/],
+  ["select fname from employee where lname like %a%", /quotes: LIKE/],
+  ["select fname from employe", /mean EMPLOYEE/],
+  ["select e.fnam from employee e", /called fnam. Did you mean Fname/],
+  ["select sum(salary from employee", /before FROM/],
+  ["select ssn from employee e, employee s", /Say which one, like E.Ssn/],
+  ["select fname from employee order salary", /ORDER BY/],
+  ["select fname from employee where salary => 3", /Write >=/],
+  ["delete employee where ssn = '1'", /DELETE FROM/],
+  ["update employee salary = 3", /Write SET/],
+  ["insert into department value (1,'a')", /mean VALUES/],
+  ["create table x (a int nt null)", /NOT NULL/],
+  ["hello", /Start with/],
+]) await no(L(4, 'practice'), sql + ';', why);
 console.log('levels check passed'); process.exit();

@@ -1,5 +1,6 @@
 // Runs the player's SQL in a real PostgreSQL (PGlite) and compares what it did with what the right answer does.
 // It never compares text, so any correct way of writing a command is accepted.
+import { plain } from './errors.js';
 const COMPANY = `
 CREATE TABLE DEPARTMENT(Dname VARCHAR(15) NOT NULL UNIQUE,Dnumber INT PRIMARY KEY,Mgr_ssn CHAR(9) NOT NULL,Mgr_start_date DATE);
 CREATE TABLE EMPLOYEE(Fname VARCHAR(15) NOT NULL,Minit CHAR,Lname VARCHAR(15) NOT NULL,Ssn CHAR(9) PRIMARY KEY,Bdate DATE,Address VARCHAR(30),Sex CHAR,Salary DECIMAL(10,2),Super_ssn CHAR(9),Dno INT NOT NULL);
@@ -26,6 +27,7 @@ ALTER TABLE PROJECT ADD FOREIGN KEY(Dnum) REFERENCES DEPARTMENT(Dnumber);
 ALTER TABLE WORKS_ON ADD FOREIGN KEY(Essn) REFERENCES EMPLOYEE(Ssn), ADD FOREIGN KEY(Pno) REFERENCES PROJECT(Pnumber);
 ALTER TABLE DEPENDENT ADD FOREIGN KEY(Essn) REFERENCES EMPLOYEE(Ssn);`;
 
+const TABLES = [...COMPANY.matchAll(/CREATE TABLE (\w+)/g)].map(x => x[1]), COLUMNS = [...new Set([...COMPANY.matchAll(/(\w+) (?:VARCHAR|INT|CHAR|DATE|DECIMAL)\b/g)].map(x => x[1]))];
 const text = (v, type) => v === null ? 'NULL' : v instanceof Date ? v.toISOString().slice(0, 10) : type === 1700 ? String(Number(v)) : String(v).trimEnd();
 const orders = n => n > 3 ? [[...Array(n).keys()]] : n < 2 ? [[0]] : orders(n - 1).flatMap(o => [...Array(n).keys()].map(i => [...o.slice(0, i), n - 1, ...o.slice(i)]));
 
@@ -37,7 +39,7 @@ export class Grader {
     const { pg } = this; await pg.exec('ROLLBACK'); await pg.exec('DISCARD ALL'); await pg.exec('DROP SCHEMA IF EXISTS public CASCADE; CREATE SCHEMA public;' + COMPANY);
     if (task.table) await pg.exec(`DROP TABLE ${task.table} CASCADE`);
     const read = r => ({ names: r.fields.map(f => f.name), rows: r.rows.map(row => row.map((v, i) => text(v, r.fields[i].dataTypeID))) }), query = async q => read((await pg.exec(q, { rowMode: 'array' })).at(-1));
-    let out; try { out = await query(sql); } catch (e) { return { error: e.message }; }
+    let out; try { out = await query(sql); } catch (e) { return { error: plain(e, sql, TABLES, COLUMNS) }; }
     await pg.exec('ROLLBACK');                                   // in case a transaction was left open
     if (task.look) out.state = (await query(task.look)).rows;
     if (task.table) {

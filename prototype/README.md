@@ -7,6 +7,7 @@ In the test every wrong command is a shock and the third one kills you. The othe
 - `levels.js`: the lessons, tasks and answers
 - `lesson.js`: the flow (explain, practise, test, shock, death) and saved progress (in the browser)
 - `grader.js`: runs the player's SQL in PostgreSQL and compares results, not text
+- `errors.js`: turns database errors into plain words
 - `main.js`, `man.js`, `terminal.js`, `sound.js`: room, Jake, screen, sounds
 
 Serve this folder over HTTP and open it (opening the file directly will not load the model):
