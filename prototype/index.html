@@ -1,0 +1,43 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>SQL-CRT room prototype</title>
+<meta name="claude:search" content="Look-and-feel prototype for SQL-CRT, a first-person game that teaches SQL. A dark closed room in chunky, pixelated early-2000s console 3D with a beige CRT computer, keyboard, mouse and a faceless man in a shirt and tie. Type to press the 3D keys, hear them click and see text on the glass; switch camera views and pixel size.">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<style>
+@font-face{font-family:VT323;src:url(vendor/vt323.woff2) format("woff2")}
+*{box-sizing:border-box}
+html,body{margin:0;height:100%;background:#070806;color:#d9d3bd;font:20px/1.2 VT323,monospace;overflow:hidden;color-scheme:dark}
+canvas{position:fixed;inset:0;width:100%;height:100%;touch-action:none;cursor:grab}
+canvas:active{cursor:grabbing}
+#hint{position:fixed;left:16px;top:12px;right:16px;margin:0;text-shadow:2px 2px 0 #000;pointer-events:none;max-width:34em}
+#say{position:fixed;left:50%;bottom:84px;transform:translateX(-50%);width:min(680px,calc(100% - 32px));margin:0;padding:14px 18px;min-height:76px;background:#0b0c0aee;border:2px solid #8b8468;font-size:26px;line-height:1.15}
+#say[hidden]{display:none}
+nav{position:fixed;left:0;right:0;bottom:0;padding:12px 16px;display:flex;flex-wrap:wrap;gap:8px 20px;justify-content:center;background:linear-gradient(#0000,#000c 45%)}
+nav div{display:flex}
+button{font:inherit;font-size:22px;min-height:44px;padding:0 14px;color:#d9d3bd;background:#1a1b16;border:2px solid #55513f;margin-left:-2px;cursor:pointer}
+button:hover{background:#2b2c23}
+button[aria-pressed=true]{background:#d9d3bd;color:#12130f;border-color:#d9d3bd}
+button:focus-visible{outline:3px solid #8dffae;outline-offset:2px;z-index:1}
+#kb{position:fixed;left:0;top:0;width:1px;height:1px;opacity:0;border:0;padding:0;font-size:16px}
+#load{position:fixed;inset:0;display:grid;place-content:center;background:#070806;font-size:28px;text-align:center}
+@media(max-width:640px){nav{gap:6px;padding:8px}button{font-size:20px;padding:0 9px}#say{bottom:158px;font-size:22px}#hint{font-size:18px}}
+</style>
+<script type="importmap">{"imports":{"three":"./vendor/three/three.module.js"}}</script>
+</head>
+<body>
+<canvas id="view" aria-label="A dark room with a CRT computer on a desk and a faceless man standing beside it"></canvas>
+<p id="hint">Type on your keyboard, or tap the keys in the room. Drag to look around.</p>
+<p id="say" aria-live="polite" hidden></p>
+<input id="kb" aria-label="Type on the computer" autocomplete="off" autocapitalize="characters" spellcheck="false">
+<nav>
+  <div id="views" role="group" aria-label="Camera"></div>
+  <div><button id="talk">Let him explain</button></div>
+  <div id="pixels" role="group" aria-label="Pixel size"></div>
+  <div><button id="mute" aria-pressed="false">Mute</button></div>
+</nav>
+<div id="load" role="status">Loading the room...</div>
+<script type="module" src="main.js"></script>
+</body>
+</html>
