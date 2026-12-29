@@ -20,7 +20,7 @@ export class Lesson {
 
   // ---- a sub-level
   open(chapter, i) { this.leave(); this.chapter = chapter; this.i = i; this.level = chapter.levels[i]; this.step = 0; this.explain(); }
-  leave() { this.turn++; this.busy = this.ui.term.busy = false; if (this.mode === 'test') this.ui.jake().hold(false); this.mode = null; }
+  leave() { this.turn++; this.busy = this.ui.term.busy = false; if (this.mode === 'test') { this.ui.jake().hold(false); this.ui.jake().calmDown(); } this.mode = null; }
   explain(page = 0) {
     const { ui, level } = this; ui.go('seat');                  // so the example and Jake are both in sight
     if (!page) { this.mode = 'explain'; ui.term.load([`${this.number}.${this.i + 1}  ${level.name.toUpperCase()}`, '-'.repeat(41)], ['* EXAMPLE FOR THIS LESSON', ...level.show.split('\n'), '']); }
@@ -53,12 +53,14 @@ export class Lesson {
     ui.jake().hold(true); ui.sound.pull(); await wait(1500); if (turn !== this.turn) return;
     ui.say('See this? You are wired to it. Every time you press Enter on a wrong command, I press the button.', { Next: () => ui.say('Each mistake is a shock. The third one kills you. No hints from here.', { 'Start the test': () => this.begin() }, null) }, null);
   }
-  begin() { this.questions = this.chapter.levels.flatMap(l => l.test); this.q = this.strikes = 0; this.question(); this.ui.go('screen'); }
+  begin() { this.questions = this.chapter.levels.flatMap(l => l.test); this.q = this.strikes = 0; this.ui.jake().calmDown(); this.question(); this.ui.go('screen'); }
   question() { this.busy = this.ui.term.busy = false; this.show(this.questions[this.q], this.title); }
   get title() { return `TEST ${this.q + 1}/${this.questions.length}`.padEnd(29) + `MISTAKES ${this.strikes}/${LIVES}`; }
   async strike(turn) {
     const { ui } = this, last = ++this.strikes === LIVES; this.busy = ui.term.busy = true; ui.term.head[0] = this.title; ui.term.dirty = true;
     await wait(1100); if (turn !== this.turn) return; ui.go('jake'); await wait(900); if (turn !== this.turn) return;
+    if (this.strikes === 2) { ui.jake().lit = true; ui.sound.eye(); await wait(1300); if (turn !== this.turn) return; }          // his right eye lights up and stays lit
+    if (last) { ui.jake().bye = true; await wait(2600); if (turn !== this.turn) return; }                                       // he waves goodbye
     ui.jake().press(); await wait(180); ui.zap(last ? 1.6 : 0.8); await wait(last ? 1500 : 1000); if (turn !== this.turn) return;
     if (last) return ui.die();
     this.busy = ui.term.busy = false; ui.say(this.strikes === 1 ? 'That is one. Two left. Your command is still there. Fix it.' : 'That is two. One more and you are dead. Fix it.', { 'To the screen': () => ui.go('screen') }, null);

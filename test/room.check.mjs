@@ -44,11 +44,12 @@ async function play(name, options, walk, part) {
     await p.click('details[open] button:has-text("2. Keys")'); await p.evaluate(() => { const { lesson } = __proto; lesson.saved.done['Chapter 6'] = [0, 2, 3, 4, 5, 6, 7]; lesson.i = 1; lesson.finish(); });
     await says(/Now I test you/); await p.click('#say >> text=Take the test'); await p.waitForTimeout(1000); await shot('9-pocket'); await p.waitForSelector('#say:not([hidden]) >> text=Next', { timeout: 20000 }); await p.waitForTimeout(1800); await shot('9-device');
     await p.click('text=Next'); await p.click('text=Start the test'); const tasks = await p.evaluate(() => __proto.lesson.questions.map(t => t.answer + ';'));
-    const miss = async n => { await answer('SELECT 1;'); await p.waitForFunction(() => __proto.jake.pressed > 0 && __proto.lesson.strikes && __proto.view === 'jake', null, { timeout: 20000 }); if (n === 1) { await p.waitForTimeout(230); await shot('10-shock'); } };
+    // the red eye comes with the second mistake, the wave with the third
+    const miss = async n => { await answer('SELECT 1;'); await p.waitForFunction(n => { const { jake, lesson, view } = __proto; return view === 'jake' && lesson.strikes === n && (n > 1 || jake.pressed > 0) && jake.glow === +(n > 1) && jake.wave === +(n > 2); }, n); if (n > 1) await shot(n > 2 ? '12-wave' : '11-eye'); if (n === 1) { await p.waitForTimeout(230); await shot('10-shock'); } };
     for (const n of part === 'die' ? [1, 2] : [1]) { await miss(n); await p.click('text=To the screen', { timeout: 20000 }); assert.equal(await p.evaluate(() => __proto.lesson.strikes), n); assert.equal(await p.evaluate(() => __proto.term.text), 'SELECT 1;', 'the command survives a shock'); await p.evaluate(() => { __proto.term.note(''); }); }
     if (part === 'die') {
-      await p.waitForTimeout(600); await shot('11-screen'); await miss(3); await p.waitForSelector('#dead[open]', { timeout: 20000 }); await p.waitForTimeout(300); await shot('12-dead');
-      await p.click('text=Take the test again'); assert.deepEqual(await p.evaluate(() => [__proto.lesson.strikes, __proto.lesson.q, __proto.view]), [0, 0, 'screen']);
+      await p.waitForTimeout(600); await shot('11-screen'); await miss(3); await p.waitForSelector('#dead[open]', { timeout: 20000 }); await p.waitForTimeout(300); await shot('13-dead');
+      await p.click('text=Take the test again'); assert.deepEqual(await p.evaluate(() => [__proto.lesson.strikes, __proto.lesson.q, __proto.view]), [0, 0, 'screen']); assert.ok(await p.evaluate(() => !__proto.jake.lit && !__proto.jake.bye));
     } else {
       for (let i = 0; i < tasks.length; i++) { await p.waitForFunction(i => __proto.lesson.q === i && !__proto.lesson.busy, i, { timeout: 20000 }); await answer(tasks[i]); }
       await p.waitForFunction(() => /You lived/.test(document.querySelector('#say p').textContent), null, { timeout: 20000 }); await shot('13-passed'); await p.click('#say >> text=Levels'); assert.match(await p.textContent('details:has-text("Chapter 6") li:last-child button'), /Passed/);

@@ -88,6 +88,7 @@ export class Sound {
   }
   right() { this.tone('square', 660, 0.09, 0.06); this.tone('square', 990, 0.16, 0.06, 0.1); }
   wrong() { this.tone('square', 148, 0.28, 0.09); }
+  eye() { this.tone('triangle', 196, 0.9, 0.10); this.tone('sine', 784, 0.7, 0.05, 0.25); }
   pull() { this.hit(900, 0.25, 0.25, 0.1, 'bandpass'); this.hit(2200, 0.03, 0.4, 1.0, 'bandpass'); }                // cloth, then a switch
   zap(seconds) {                                    // the button, then mains current: a harsh buzz torn up by crackle
     this.hit(2600, 0.02, 0.6, 0, 'bandpass'); this.tone('sawtooth', 100, seconds, 0.20); this.tone('square', 203, seconds, 0.07);
