@@ -73,6 +73,7 @@ M = dict(
     ceil=mat('ceil', (.20, .20, .18), scale=2), steel=mat('steel', (.20, .23, .22), dirt=.5, scale=9),
     rust=mat('rust', (.26, .22, .18), dirt=.6, scale=8, col2=(.13, .06, .03)),
     door=mat('door', (.22, .27, .25), dirt=.5, scale=5, col2=(.10, .08, .06)),
+    paper=mat('paper', (.52, .42, .16), dirt=.35, scale=2.5), carpet=mat('carpet', (.24, .19, .10), dirt=.45, scale=14),
     dark=mat('dark', (.018, .018, .018)), black=mat('black', (.05, .05, .05)),
     wood=mat('wood', (.36, .20, .10), dirt=.5, scale=7, stretch=(.5, 9, 9)),
     beige=mat('beige', (.62, .56, .42), dirt=.22, scale=7), beige2=mat('beige2', (.48, .43, .32), dirt=.25, scale=7),
@@ -157,21 +158,39 @@ def quad(name, pts, material, div=6):
 quad('floor', [(X0, Y0, 0), (X1, Y0, 0), (X1, Y1, 0), (X0, Y1, 0)], 'floor')
 quad('ceil', [(X0, Y1, H), (X1, Y1, H), (X1, Y0, H), (X0, Y0, H)], 'ceil')
 quad('wallB', [(X0, Y1, 0), (X1, Y1, 0), (X1, Y1, H), (X0, Y1, H)], 'wall')
-quad('wallF', [(X1, Y0, 0), (X0, Y0, 0), (X0, Y0, H), (X1, Y0, H)], 'wall')
 quad('wallL', [(X0, Y0, 0), (X0, Y1, 0), (X0, Y1, H), (X0, Y0, H)], 'wall')
 quad('wallR', [(X1, Y1, 0), (X1, Y0, 0), (X1, Y0, H), (X1, Y1, H)], 'wall')
 box('stripe', (0, Y1 - .003, 1.12), (X1 - X0, .008, .03), 'black', 'room', 0)
 box('stripeL', (X0 + .003, 0, 1.12), (.008, Y1 - Y0, .03), 'black', 'room', 0)
 box('skirtB', (0, Y1 - .01, .05), (X1 - X0, .02, .10), 'black', 'room')
 box('skirtL', (X0 + .01, 0, .05), (.02, Y1 - Y0, .10), 'black', 'room')
-# steel door, left wall
-dy = .35
-box('frame', (X0 + .02, dy, 1.03), (.05, .98, 2.12), 'steel', 'room', .008)
-box('doorp', (X0 + .045, dy, 1.02), (.04, .84, 2.0), 'door', 'room', .008)
-for z in (.55, 1.45): box('panel', (X0 + .066, dy, z), (.012, .62, .62), 'door', 'room', .006)
-box('plate', (X0 + .075, dy - .33, 1.02), (.02, .06, .18), 'steel', 'room')
-tube([(X0 + .08, dy - .33, 1.04), (X0 + .13, dy - .33, 1.04), (X0 + .13, dy - .21, 1.04)], .011, 'handle', 'steel', 'room', 8, up=Vector((0, 0, 1)))
-for z in (.35, 1.7): tube([(X0 + .07, dy + .43, z - .06), (X0 + .07, dy + .43, z + .06)], .014, 'hinge', 'steel', 'room', 8)
+# the way in: a steel door behind the chair, and the yellow hallway outside it
+DW, DH, TH, HW, HL, HH = .45, 2.08, .12, .72, 2.3, 2.32        # door half-width/height, wall thickness, hallway half-width/length/height
+def panel(name, x0, x1, z0, z1, y, inward, material):
+    q = [(x1, y, z0), (x0, y, z0), (x0, y, z1), (x1, y, z1)]
+    quad(name, q if inward else q[::-1], material, 3)
+YO = Y0 - TH; YE = YO - HL
+for x0, x1, z0, z1 in ((X0, -DW, 0, H), (DW, X1, 0, H), (-DW, DW, DH, H)): panel('wallF', x0, x1, z0, z1, Y0, True, 'wall')
+for x0, x1, z0, z1 in ((-HW, -DW, 0, HH), (DW, HW, 0, HH), (-DW, DW, DH, HH)): panel('hallF', x0, x1, z0, z1, YO, False, 'paper')
+quad('hallL', [(-HW, YE, 0), (-HW, YO, 0), (-HW, YO, HH), (-HW, YE, HH)], 'paper', 4)
+quad('hallR', [(HW, YO, 0), (HW, YE, 0), (HW, YE, HH), (HW, YO, HH)], 'paper', 4)
+quad('hallB', [(-HW, YE, 0), (HW, YE, 0), (HW, YE, HH), (-HW, YE, HH)][::-1], 'paper', 2)
+quad('hallFl', [(-HW, YE, 0), (HW, YE, 0), (HW, YO + .13, 0), (-HW, YO + .13, 0)], 'carpet', 4)
+quad('hallC', [(-HW, YO, HH), (HW, YO, HH), (HW, YE, HH), (-HW, YE, HH)], 'ceil', 3)
+for sx in (-1, 1):
+    box('skirtH', (sx * (HW - .01), YO - HL / 2, .05), (.02, HL, .10), 'beige2', 'room')
+    box('skirtF', (sx * (DW + X1) / 2 + sx * .03, Y0 + .01, .05), (X1 - DW - .06, .02, .10), 'black', 'room')
+    box('stripeF', (sx * (DW + X1) / 2 + sx * .03, Y0 + .003, 1.12), (X1 - DW - .06, .008, .03), 'black', 'room', 0)
+    box('jamb', (sx * (DW + .02), Y0 - TH / 2, DH / 2), (.06, TH + .05, DH), 'steel', 'room', .006)
+box('lintel', (0, Y0 - TH / 2, DH + .02), (2 * DW + .10, TH + .05, .06), 'steel', 'room', .006)
+box('tube', (0, YO - 1.35, HH - .03), (.12, 1.0, .05), 'beige', 'room')
+DY = Y0 - .03; n0 = len(groups['room'])               # everything from here swings with the door
+box('leaf', (0, DY, DH / 2 - .01), (2 * DW - .02, .045, DH - .03), 'door', 'room', .006)
+for f in (-1, 1):
+    for z in (.55, 1.48): box('panel', (0, DY + f * .025, z), (.62, .012, .66), 'door', 'room', .006)
+    box('plate', (.36, DY + f * .026, 1.02), (.06, .012, .18), 'steel', 'room')
+    tube([(.36, DY + f * .03, 1.04), (.36, DY + f * .075, 1.04), (.25, DY + f * .075, 1.04)], .011, 'handle', 'steel', 'room', 8, up=Vector((0, 0, 1)))
+door_parts = groups['room'][n0:]; HINGE = Matrix.Translation((-DW + .01, DY + .0225, 0))
 # pipes and vent, back wall
 for x, r in ((-1.42, .045), (-1.27, .028)):
     tube([(x, Y1 - .09, 0), (x, Y1 - .09, H)], r, 'pipe', 'rust', 'room', 10)
@@ -202,7 +221,7 @@ for sx in (-1, 1):
     for sy in (-1, 1): tube([(CX + sx * .17, CY + sy * .16, .44), (CX + sx * .22, CY + sy * .21, 0)], .014, 'cleg', 'steel', 'desk', 8)
 
 # ---------------------------------------------------------------- computer
-PX, FY = -.10, .50                              # monitor centre, front of the glass bezel
+PX, FY = 0, .50                              # monitor centre, front of the glass bezel
 G = 'computer'
 box('case', (PX, FY + .22, DZ + .062), (.46, .42, .115), 'beige', G, .006)
 f = FY + .010 - .002
@@ -231,7 +250,7 @@ box('led2', (PX + .138, FY, bz), (.007, .005, .005), 'led', G, 0)
 for i in range(3): tube([(PX + .06 + i * .024, FY + .004, bz), (PX + .06 + i * .024, FY - .007, bz)], .0065, 'knob', 'beige2', G, 10, up=Vector((0, 0, 1)))
 box('badge', (PX - .15, FY, bz), (.052, .005, .012), 'black', G, 0)
 # mouse, pad, cables
-MX, MY = .335, .345
+MX, MY = .405, .345
 box('padm', (MX, MY + .01, DZ + .002), (.22, .19, .004), 'pad', G, 0)
 loft([[(MX + a * k, MY + b * k2 + o, DZ + .004 + z) for a, b in rrect(.062, .104, .026, 4)] for k, k2, o, z in ((.94, .96, 0, 0), (1, 1, 0, .006), (1, 1, 0, .016), (.94, .93, .001, .026), (.72, .72, -.004, .034), (.35, .36, -.008, .037))],
      'mouse', 'beige', G, smooth=60)
@@ -379,7 +398,7 @@ add(loft([[(a, y + b, z) for a, b in rrect(w, .009, .003, 1)] for z, w, y in ((1
 bones = {'hips': (None, (0, 0, .92), (0, 0, 1.05)), 'spine': ('hips', (0, 0, 1.05), (0, 0, 1.22)), 'chest': ('spine', (0, 0, 1.22), (0, 0, 1.50)), 'head': ('chest', (0, .01, 1.555), (0, .01, 1.80))}
 for s, sx in (('L', 1), ('R', -1)):
     bones['upper.' + s] = ('chest', (sx * .188, .008, 1.432), (sx * .252, .022, 1.150)); bones['fore.' + s] = ('upper.' + s, (sx * .252, .022, 1.150), (sx * .272, -.055, .905)); bones['hand.' + s] = ('fore.' + s, (sx * .272, -.055, .905), (sx * .28, -.06, .80))
-place = Matrix.Translation((.80, 1.03, 0)) @ Matrix.Rotation(math.radians(-20), 4, 'Z')
+place = Matrix.Translation((.86, 1.03, 0)) @ Matrix.Rotation(math.radians(-20), 4, 'Z')
 for o, w in man:
     if o.name.split('.')[0] in ('head', 'hair', 'lock'):
         for v in o.data.vertices: v.co = Vector((v.co.x * HEADK, v.co.y * HEADK, 1.572 + (v.co.z - 1.572) * HEADK))
@@ -403,7 +422,8 @@ def light(name, kind, loc, energy, col, **k):
     d = bpy.data.lights.new(name, kind); d.energy = energy; d.color = col
     for a, b in k.items(): setattr(d, a, b)
     o = bpy.data.objects.new(name, d); o.location = loc; scene.collection.objects.link(o); return o
-lamp = [light('lamp', 'POINT', (LX, LY, LZ - .005), 17, (1, .74, .44), shadow_soft_size=.035)]
+lamp = [light('lamp', 'POINT', (LX, LY, LZ - .005), 17, (1, .74, .44), shadow_soft_size=.035),
+        light('hall', 'AREA', (0, YO - 1.35, HH - .07), 9, (1, .86, .50), shape='RECTANGLE', size=.12, size_y=1.0)]
 crt = [light('crt', 'AREA', (PX, FY + .008, SZ), 5, (.42, 1, .60), shape='RECTANGLE', size=SW * .96, size_y=SH * .96)]
 crt[0].rotation_euler = (math.radians(90), 0, 0)      # area lights shine down -Z; this aims it at the player
 w = bpy.data.worlds.new('w'); scene.world = w; w.use_nodes = True
@@ -419,6 +439,9 @@ codes = sorted({k[1] for k in keys})
 for o, code, *_ in keys:
     at = o.data.attributes.new('key', 'INT', 'FACE')
     for d in at.data: d.value = codes.index(code) + 1
+at = None
+for o in door_parts:
+    for d in o.data.attributes.new('key', 'INT', 'FACE').data: d.value = 1
 joined = {}
 for g, size in (('room', 1024), ('desk', 768), ('computer', 1024), ('keyboard', 1024), ('man', 768)):
     select(groups[g]); bpy.ops.object.join(); o = bpy.context.view_layer.objects.active; o.name = g
@@ -430,7 +453,7 @@ for g, size in (('room', 1024), ('desk', 768), ('computer', 1024), ('keyboard', 
 cy = scene.cycles; cy.samples = A.samples; cy.max_bounces = 6; cy.sample_clamp_indirect = .8; cy.use_denoising = True
 if A.preview:
     cam = bpy.data.objects.new('cam', bpy.data.cameras.new('cam')); scene.collection.objects.link(cam); scene.camera = cam
-    cam.location = (0, -.55, 1.28); cam.rotation_euler = (math.radians(84), 0, math.radians(-13)); cam.data.sensor_fit = 'VERTICAL'; cam.data.angle = math.radians(50)
+    cam.location = (0, -3.6, 1.6); cam.rotation_euler = (math.radians(86), 0, 0); cam.data.sensor_fit = 'VERTICAL'; cam.data.angle = math.radians(50)
     scene.render.resolution_x, scene.render.resolution_y = 960, 540; cy.use_denoising = True
     scene.view_settings.view_transform = 'Standard'; scene.render.filepath = os.path.abspath(A.preview); bpy.ops.render.render(write_still=True); sys.exit()
 
@@ -453,12 +476,15 @@ for g, (o, _) in joined.items():
     o.data.materials.clear(); o.data.materials.append(bpy.data.materials.new(g))
 kb = joined['keyboard'][0]; export = [glass]
 caps = {code: loc for _, code, top, _, loc in keys if top is not None}
-for i, code in enumerate(codes):
-    c = kb.copy(); c.data = kb.data.copy(); scene.collection.objects.link(c)
+def split(src, tag, origin, name):                   # lift the faces with this tag into an object of their own
+    c = src.copy(); c.data = src.data.copy(); scene.collection.objects.link(c)
     bm = bmesh.new(); bm.from_mesh(c.data); la = bm.faces.layers.int['key']
-    bmesh.ops.delete(bm, geom=[f for f in bm.faces if f[la] != i + 1], context='FACES'); bm.transform(caps[code].inverted()); bm.to_mesh(c.data); bm.free()
-    c.matrix_world = caps[code]; c.name = 'Key_' + code; export.append(c)
-bm = bmesh.new(); bm.from_mesh(kb.data); la = bm.faces.layers.int['key']; bmesh.ops.delete(bm, geom=[f for f in bm.faces if f[la]], context='FACES'); bm.to_mesh(kb.data); bm.free()
+    bmesh.ops.delete(bm, geom=[f for f in bm.faces if f[la] != tag], context='FACES'); bm.transform(origin.inverted()); bm.to_mesh(c.data); bm.free()
+    c.matrix_world = origin; c.name = name; export.append(c)
+for i, code in enumerate(codes): split(kb, i + 1, caps[code], 'Key_' + code)
+split(joined['room'][0], 1, HINGE, 'Door')
+for src in (kb, joined['room'][0]):
+    bm = bmesh.new(); bm.from_mesh(src.data); la = bm.faces.layers.int['key']; bmesh.ops.delete(bm, geom=[f for f in bm.faces if f[la]], context='FACES'); bm.to_mesh(src.data); bm.free()
 m = joined['man'][0]; m.parent = arm; md = m.modifiers.new('Armature', 'ARMATURE'); md.object = arm
 export += [o for o, _ in joined.values()] + [arm]
 select(export)

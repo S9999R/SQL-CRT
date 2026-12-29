@@ -7,12 +7,13 @@ export class Terminal {
   constructor() {
     this.canvas = document.createElement('canvas'); this.canvas.width = W; this.canvas.height = H;
     this.g = this.canvas.getContext('2d'); this.line = ''; this.dirty = true; this.cursor = true;
-    this.log = ['SQL-CRT                          LOOK TEST', '-'.repeat(41), '', 'CREATE TABLE DEPARTMENT', '( Dname    VARCHAR(15)  NOT NULL,', '  Dnumber  INT          NOT NULL,', '  PRIMARY KEY (Dnumber) );', '', 'Type anything:'];
+    this.log = ['READY.', ''];
   }
+  load(title, text) { this.log = [title, '-'.repeat(41), ...text.split('\n'), '']; this.line = ''; this.dirty = true; }
   type(ch) { if (this.line.length < 200) this.line += ch; this.dirty = true; }
   back() { this.line = this.line.slice(0, -1); this.dirty = true; }
   enter() {
-    this.log.push(PROMPT + this.line); if (this.line.trim()) this.log.push('Look test only. Not checked yet.');
+    this.log.push(PROMPT + this.line); if (this.line.trim()) this.log.push('Answers are not checked yet.');
     this.line = ''; this.log = this.log.slice(-60); this.dirty = true;
   }
   draw(time) {

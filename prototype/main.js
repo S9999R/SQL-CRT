@@ -2,24 +2,24 @@ import * as THREE from 'three';
 import { GLTFLoader } from './vendor/three/loaders/GLTFLoader.js';
 import { Sound } from './sound.js';
 import { Terminal } from './terminal.js';
-import { Man } from './man.js';
+import { Jake } from './man.js';
+import { CHAPTERS } from './levels.js';
 
 const $ = id => document.getElementById(id), canvas = $('view');
 const calm = matchMedia('(prefers-reduced-motion: reduce)').matches;
 const sound = new Sound(), term = new Terminal();
 const V = (x, y, z) => new THREE.Vector3(x, y, z);
 
-// ---- places to look from (metres; y up, -z is away from the player)
-const SCREEN = V(-0.10, 1.105, -0.49);
+// ---- where the player can be (metres; y up, -z is towards the back wall)
+const SCREEN = V(0, 1.105, -0.49), CHAIR = V(0, 0.5, 0.72);
 const VIEWS = {
-  Seat: { pos: V(0.03, 1.34, 0.72), at: V(0.17, 1.075, -0.6), fov: 53, wide: 54 },
-  Screen: { pos: V(-0.10, 1.16, 0.02), at: V(-0.10, 1.078, -0.5), fov: 38, wide: 36 },
-  Keyboard: { pos: V(-0.06, 1.22, -0.02), at: V(-0.06, 0.80, -0.36), fov: 48, wide: 62 },
-  Him: { pos: V(0.36, 1.42, 0.10), at: V(0.74, 1.40, -1.0), fov: 46, wide: 40 },
-  Room: { orbit: V(0, 0.95, -0.1), dist: 5.6, yaw: 0.62, pitch: 0.52, fov: 36, wide: 40 },
+  hall: { pos: V(0, 1.62, 3.55), at: V(0, 1.45, 0), fov: 50, wide: 34 },
+  seat: { pos: V(0.06, 1.34, 0.72), at: V(0.22, 1.075, -0.6), fov: 53, wide: 54 },
+  screen: { pos: V(0, 1.16, 0.02), at: V(0, 1.078, -0.5), fov: 38, wide: 36 },
+  jake: { pos: V(0.40, 1.42, 0.10), at: V(0.82, 1.32, -1.0), fov: 46, wide: 36 },
 };
-const PIXELS = { Chunky: 216, Medium: 324, Fine: 480 };
-let view = 'Seat', rowsWanted = PIXELS.Medium;
+const ROWS = 324;                                               // how many pixels tall the room is drawn
+let view = 'hall';
 
 // ---- renderer: the room is drawn small and scaled up; only the glass is drawn sharp, so its text stays readable
 const renderer = new THREE.WebGLRenderer({ canvas, antialias: false, powerPreference: 'high-performance' });
@@ -69,16 +69,17 @@ const manager = new THREE.LoadingManager(), textures = new THREE.TextureLoader(m
 manager.onProgress = (_, a, b) => { $('load').textContent = `Loading the room... ${a} of ${b}`; };
 manager.onError = url => { $('load').textContent = 'Could not load ' + url.split('/').pop() + '. Reload to try again.'; };
 
-const keys = {}, hidden = new THREE.MeshBasicMaterial({ colorWrite: false }); let man, glassMesh, ready = false;
+const keys = {}, hidden = new THREE.MeshBasicMaterial({ colorWrite: false }); let jake, glassMesh, door, ready = false;
 new GLTFLoader(manager).load('assets/room.glb', g => {
   const mats = {}; scene.add(g.scene);
   g.scene.traverse(o => {
     if (!o.isMesh) return; o.frustumCulled = !o.isSkinnedMesh;
     if (o.name === 'Screen') { glassMesh = o; o.material = glass; return; }
+    if (o.name === 'Door') door = o;
     const n = o.material.name; o.material = mats[n] ||= bakedMaterial(n);
     if (o.name.startsWith('Key_')) keys[o.name.slice(4)] = { o, y: o.position.clone(), down: 0, held: false, n: V(0, 1, 0).applyQuaternion(o.quaternion) };
   });
-  man = new Man(g.scene);
+  jake = new Jake(g.scene);
   const bulb = new THREE.Mesh(new THREE.SphereGeometry(0.03, 10, 8), new THREE.MeshBasicMaterial({ color: new THREE.Color(5, 3.6, 2) })); bulb.position.set(0.22, 2.115, -0.45); scene.add(bulb);
   const cone = new THREE.Mesh(new THREE.CylinderGeometry(0.18, 1.0, 1.35, 24, 1, true), new THREE.ShaderMaterial({
     transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, side: THREE.DoubleSide, uniforms: { k: light.lamp },
@@ -86,23 +87,24 @@ new GLTFLoader(manager).load('assets/room.glb', g => {
     fragmentShader: 'varying vec2 u; varying vec3 n,v; uniform float k; void main(){ float f=abs(dot(normalize(n),normalize(v))); gl_FragColor=vec4(vec3(1.,.74,.44)*k*.030*u.y*u.y*f*f,1.); }',
   })); cone.position.set(0.22, 1.40, -0.45); cone.userData.fx = true; scene.add(cone);
 });
-manager.onLoad = async () => { try { await document.fonts.load('32px VT323'); } catch { /* falls back to monospace */ } term.dirty = true; ready = true; $('load').remove(); };
+manager.onLoad = async () => { try { await document.fonts.load('32px VT323'); } catch { /* falls back to monospace */ } term.dirty = true; ready = true; $('load').remove(); $('title').hidden = $('enter').hidden = false; $('enter').focus(); };
 
 // ---- typing: real keys, taps on the 3D keys, and phone keyboards all end up here
 const CODE = { ' ': 'Space', '-': 'Minus', '_': 'Minus', '=': 'Equal', '+': 'Equal', ',': 'Comma', '<': 'Comma', '.': 'Period', '>': 'Period', '/': 'Slash', '?': 'Slash', ';': 'Semicolon', ':': 'Semicolon', "'": 'Quote', '"': 'Quote', '[': 'BracketLeft', ']': 'BracketRight', '\\': 'Backslash', '`': 'Backquote', '!': 'Digit1', '@': 'Digit2', '#': 'Digit3', '$': 'Digit4', '%': 'Digit5', '^': 'Digit6', '&': 'Digit7', '*': 'Digit8', '(': 'Digit9', ')': 'Digit0' };
 const codeOf = c => CODE[c] || (/[0-9]/.test(c) ? 'Digit' + c : /[a-z]/i.test(c) ? 'Key' + c.toUpperCase() : 'KeyX');
 const charOf = Object.fromEntries(Object.entries(CODE).filter(([c]) => !'_+<>?:"!@#$%^&*()'.includes(c)).map(([c, k]) => [k, c]));
 const pan = code => keys[code] ? THREE.MathUtils.clamp((keys[code].y.x + 0.1) * 2.2, -0.6, 0.6) : 0;
-const hint = () => $('hint').hidden = true;
-function press(code) { sound.start(); hint(); const k = keys[code]; if (k) k.held = true; sound.key(code, false, pan(code)); }
+function press(code) { sound.start(); const k = keys[code]; if (k) k.held = true; sound.key(code, false, pan(code)); }
 function release(code) { const k = keys[code]; if (k) k.held = false; sound.key(code, true, pan(code)); }
 function tap(code) { press(code); setTimeout(() => release(code), 85); }
 function act(code, ch) { if (code === 'Backspace') term.back(); else if (code === 'Enter' || code === 'NumpadEnter') term.enter(); else if (ch) term.type(ch); }
 
 addEventListener('keydown', e => {
-  if (e.ctrlKey || e.metaKey || e.altKey || !e.code) return;
-  const onButton = document.activeElement?.tagName === 'BUTTON' && /^(Enter|Space|Tab)$/.test(e.code);
-  if (onButton) return;
+  if (e.ctrlKey || e.metaKey || e.altKey || !e.code || e.code === 'Tab') return;
+  if (view === 'hall') { if (intro && !e.repeat) skip = true; return; }     // the door button handles its own keys
+  if (e.code === 'Escape') { $('menu').hidden ? go('seat') : level && toggleMenu(false); return; }
+  if (!$('menu').hidden || document.activeElement?.matches('button,summary') && /Enter|Space/.test(e.code)) return;
+  if (e.key.length === 1 && view !== 'screen') go('screen');    // start typing and you lean in
   if (!e.repeat) press(e.code);                                 // holding a key down only clicks once, like a real one
   act(e.code, e.key.length === 1 ? e.key : '');
   if (e.key.length === 1 || /^(Backspace|Enter|NumpadEnter|Arrow.*)$/.test(e.code)) e.preventDefault();
@@ -118,66 +120,130 @@ $('kb').addEventListener('input', () => { $('kb').value = ''; });
 
 // ---- looking around
 const look = { yaw: 0, pitch: 0 }, ray = new THREE.Raycaster(); let drag = null;
+const zone = (what, pos, w, h, d) => { const m = new THREE.Mesh(new THREE.BoxGeometry(w, h, d)); m.position.copy(pos); m.name = what; m.updateMatrixWorld(); return m; };
+const zones = [zone('screen', V(0, 1.09, -0.70), 0.46, 0.42, 0.42), zone('jake', V(0.86, 1.0, -1.03), 0.62, 1.75, 0.45)];   // simple boxes, never drawn
+function under(e) {
+  ray.setFromCamera(new THREE.Vector2(e.clientX / innerWidth * 2 - 1, 1 - e.clientY / canvas.clientHeight * 2), camera);
+  return ray.intersectObjects([...zones, ...(view === 'seat' ? Object.values(keys).map(k => k.o) : [])], false)[0]?.object.name;
+}
+const seated = () => ready && view !== 'hall' && $('menu').hidden;
 canvas.addEventListener('pointerdown', e => { sound.start(); drag = { x: e.clientX, y: e.clientY, moved: 0 }; try { canvas.setPointerCapture(e.pointerId); } catch { /* already released */ } });
 canvas.addEventListener('pointermove', e => {
-  if (!drag) return; const dx = e.clientX - drag.x, dy = e.clientY - drag.y; drag.x = e.clientX; drag.y = e.clientY; drag.moved += Math.abs(dx) + Math.abs(dy);
-  if (drag.moved > 20) hint();
-  const lim = VIEWS[view].orbit ? [9, 0.6] : [1.9, 0.75];
+  if (!drag) { canvas.style.cursor = seated() && under(e) ? 'pointer' : 'default'; return; }
+  if (view === 'hall') return; const dx = e.clientX - drag.x, dy = e.clientY - drag.y; drag.x = e.clientX; drag.y = e.clientY; drag.moved += Math.abs(dx) + Math.abs(dy);
+  const lim = view === 'seat' ? [1.9, 0.75] : [0.25, 0.2];
   look.yaw = THREE.MathUtils.clamp(look.yaw + dx * 0.0042, -lim[0], lim[0]); look.pitch = THREE.MathUtils.clamp(look.pitch + dy * 0.0035, -lim[1], lim[1]);
 });
 canvas.addEventListener('pointercancel', () => { drag = null; });
 canvas.addEventListener('pointerup', e => {
-  const tapped = drag && drag.moved < 8; drag = null; if (!tapped || !ready) return;
-  ray.setFromCamera(new THREE.Vector2(e.clientX / innerWidth * 2 - 1, 1 - e.clientY / innerHeight * 2), camera);
-  const hit = ray.intersectObjects(scene.children, true).find(h => !h.object.userData.fx)?.object; if (!hit) return;
-  if (hit === glassMesh) { if (view !== 'Screen') setView('Screen'); if (e.pointerType !== 'mouse') $('kb').focus(); }
-  else if (hit.name.startsWith('Key_')) { const c = hit.name.slice(4); tap(c); act(c, /^Key[A-Z]$/.test(c) ? c[3] : /^(Digit|Numpad)\d$/.test(c) ? c.slice(-1) : charOf[c] || ''); }
+  const tapped = drag && drag.moved < 8; drag = null; if (!tapped) return;
+  if (view === 'hall') { if (intro) skip = true; return; }
+  if (!seated()) return; const hit = under(e);
+  if (hit?.startsWith('Key_')) { const c = hit.slice(4); tap(c); act(c, /^Key[A-Z]$/.test(c) ? c[3] : /^(Digit|Numpad)\d$/.test(c) ? c.slice(-1) : charOf[c] || ''); return; }
+  go(hit && hit !== view ? hit : 'seat');                       // pressing the same thing again leans back
+  if (view === 'screen' && e.pointerType !== 'mouse') $('kb').focus();
 });
 
-// ---- controls
-const blurAfter = b => b.addEventListener('pointerup', () => setTimeout(() => b.blur()));
-function choices(box, names, get, set) {
-  const paint = () => [...box.children].forEach(b => b.setAttribute('aria-pressed', b.textContent === get()));
-  for (const n of names) { const b = document.createElement('button'); b.textContent = n; b.onclick = () => { sound.start(); set(n); paint(); }; blurAfter(b); box.append(b); } paint(); return paint;
+// ---- moving between the chair, the screen and Jake
+const click = matchMedia('(pointer:coarse)').matches ? 'Tap' : 'Click';
+const HINTS = { seat: `${click} the screen to type. ${click} Jake for help.`, screen: `${click} the screen again to lean back.`, jake: `${click} Jake again to turn away.` };
+function go(to) {
+  view = to; look.yaw = look.pitch = 0; $('hint').textContent = HINTS[to]; if (to !== 'screen') $('kb').blur();
+  if (to === 'jake') ask(); else quiet();
 }
-function setView(n) { view = n; look.yaw = look.pitch = 0; paintViews(); }
-const paintViews = choices($('views'), Object.keys(VIEWS), () => view, n => { view = n; look.yaw = look.pitch = 0; });
-choices($('pixels'), Object.keys(PIXELS), () => Object.keys(PIXELS).find(k => PIXELS[k] === rowsWanted), n => { rowsWanted = PIXELS[n]; resize(); });
-$('mute').onclick = () => { sound.start(); sound.setMuted(!sound.muted); $('mute').setAttribute('aria-pressed', sound.muted); }; blurAfter($('mute')); blurAfter($('talk'));
-const LINE = 'To make a table, name it first. Then list each column and its type. Look at the screen.'; let said = -1;
-$('talk').onclick = () => { sound.start(); said = now; man?.explain(now, 7.5); $('say').hidden = false; $('say').textContent = ''; };
+
+// ---- Jake's text box: lines appear letter by letter, then its buttons
+let talk = null;
+function say(text, buttons, target = SCREEN) {
+  talk = { text, at: now }; $('say').hidden = false; $('say').children[1].textContent = '';
+  if (target) jake.gesture(now, Math.min(7, 1.5 + text.length / 28), target);
+  $('say').children[2].replaceChildren(...Object.entries(buttons).map(([label, run]) => { const b = document.createElement('button'); b.textContent = label; b.onclick = run; return b; }));
+  $('say').querySelector('button')?.focus({ preventScroll: true });
+}
+function quiet() { talk = null; $('say').hidden = true; }
+function explain(page = 0) {
+  if (view !== 'seat') go('seat');                              // so the example and Jake are both in sight
+  const last = page === level.explain.length - 1; say(level.explain[page], last ? { 'Got it': quiet } : { Next: () => explain(page + 1) });
+}
+function ask() {
+  if (!level) return say('Pick a level first.', { Levels: () => toggleMenu(true) }, null);
+  say('What do you need?', { Explain: () => explain(), Hint: () => say(level.hint, { Thanks: () => go('seat') }, null), Nothing: () => go('seat') }, null);
+}
+
+// ---- level menu
+let level = null;
+function toggleMenu(open) { if (open) go('seat'); $('menu').hidden = !open; $('hint').hidden = open; $('levels').setAttribute('aria-expanded', open); }
+for (const c of CHAPTERS) {
+  const d = document.createElement('details'), list = document.createElement('ol'); d.name = 'chapter';     // same name: opening one closes the others
+  const s = document.createElement('summary'), topic = document.createElement('span'); topic.textContent = c.topic; s.append(c.name, topic); d.append(s, list);
+  c.levels.forEach((l, i) => {
+    const b = document.createElement('button'), soon = document.createElement('small'); soon.textContent = l.show ? '' : 'Soon'; b.append(`${i + 1}. ${l.name || l}`, soon);
+    b.onclick = () => {
+      if (!l.show) return say(`${c.name} is not ready yet. Start with Chapter 6.`, { OK: quiet }, null);
+      level = l; $('menu').querySelector('[aria-current]')?.removeAttribute('aria-current'); b.setAttribute('aria-current', 'true');
+      toggleMenu(false); term.load(`${c.name.slice(8)}.${i + 1}  ${l.name.toUpperCase()}`, l.show); explain();
+    };
+    list.append(document.createElement('li')); list.lastChild.append(b);
+  });
+  $('menu').append(d);
+}
+$('levels').onclick = () => { if ($('menu').hidden) toggleMenu(true); else if (level) toggleMenu(false); };
+$('mute').onclick = () => { sound.start(); sound.setMuted(!sound.muted); $('mute').textContent = 'Sound: ' + (sound.muted ? 'off' : 'on'); };
+
+// ---- walking in: [seconds, position, looking at]
+const WALK = [[0, VIEWS.hall.pos, VIEWS.hall.at], [0.9, V(0, 1.62, 3.45), V(0, 1.42, 0)], [2.7, V(-0.12, 1.62, 1.45), V(0.25, 1.22, -0.8)], [4.6, V(-0.14, 1.62, 1.38), V(0.45, 1.25, -0.9)], [5.3, V(-0.10, 1.55, 1.05), V(0.2, 0.95, -0.6)], [6.1, VIEWS.seat.pos, VIEWS.seat.at]];
+const CUES = [[0, () => sound.open()], ...[1.1, 1.55, 2.0, 2.45, 4.85].map(t => [t, () => sound.step()]), [2.9, () => say('There you are. Sit down.', {}, CHAIR)], [4.7, () => sound.shut()], [5.4, () => sound.sit()]];
+let intro = null, skip = false;
+$('enter').onclick = () => { sound.start(); $('title').hidden = $('enter').hidden = true; intro = { at: now, cues: [...CUES] }; skip = calm; };
+function walk() {
+  const t = now - intro.at; while (intro.cues.length && t >= intro.cues[0][0] && !skip) intro.cues.shift()[1]();
+  const ease = x => { x = THREE.MathUtils.clamp(x, 0, 1); return x * x * (3 - 2 * x); };
+  door.rotation.y = 1.75 * (ease((t - 0.25) / 1.3) - ease((t - 3.9) / 0.85));
+  if (skip || t >= 6.1) {
+    intro = null; door.rotation.y = 0; document.querySelector('nav').hidden = false; toggleMenu(true); cam.pos.copy(VIEWS.seat.pos); cam.at.copy(VIEWS.seat.at);
+    say('Pick where you want to start.', {}, null); $('menu').querySelector('summary').focus({ preventScroll: true }); return;
+  }
+  const i = WALK.findIndex(w => w[0] > t), [t0, p0, a0] = WALK[i - 1], [t1, p1, a1] = WALK[i], k = ease((t - t0) / (t1 - t0));
+  cam.pos.lerpVectors(p0, p1, k); cam.at.lerpVectors(a0, a1, k); if (i === 2) cam.pos.y += 0.022 * Math.sin((t - 0.9) * 13.9) * Math.sin(k * Math.PI);
+}
 
 function resize() {
-  const dpr = Math.min(devicePixelRatio || 1, 2); renderer.setPixelRatio(dpr); renderer.setSize(innerWidth, innerHeight, false);
-  const px = Math.max(1, Math.round(canvas.height / rowsWanted)); low.setSize(Math.ceil(canvas.width / px), Math.ceil(canvas.height / px));
-  post.material.uniforms.size.value.set(low.width, low.height); camera.aspect = innerWidth / innerHeight;
+  const dpr = Math.min(devicePixelRatio || 1, 2); renderer.setPixelRatio(dpr); const h = Math.round(visualViewport?.height || innerHeight);      // a phone keyboard shrinks this
+  canvas.style.height = h + 'px'; renderer.setSize(innerWidth, h, false);
+  const px = Math.max(1, Math.round(canvas.height / ROWS)); low.setSize(Math.ceil(canvas.width / px), Math.ceil(canvas.height / px));
+  post.material.uniforms.size.value.set(low.width, low.height); camera.aspect = innerWidth / h;
 }
-addEventListener('resize', resize); resize();
+addEventListener('resize', resize); visualViewport?.addEventListener('resize', resize); resize();
 
-const cam = { pos: VIEWS.Seat.pos.clone(), at: VIEWS.Seat.at.clone(), fov: 50 }, rad = THREE.MathUtils.degToRad;
+const cam = { pos: VIEWS.hall.pos.clone(), at: VIEWS.hall.at.clone(), fov: 50 }, rad = THREE.MathUtils.degToRad;
 function aim(dt) {
-  const v = VIEWS[view], k = calm ? 1 : 1 - Math.exp(-dt * 5); let pos, at;
-  if (v.orbit) { const y = v.yaw - look.yaw, p = THREE.MathUtils.clamp(v.pitch + look.pitch, 0.05, 1.4), d = v.dist; at = v.orbit; pos = V(Math.sin(y) * Math.cos(p), Math.sin(p), Math.cos(y) * Math.cos(p)).multiplyScalar(d).add(at); }
-  else {
-    pos = v.pos; const d = v.at.clone().sub(v.pos); if (view === 'Seat' && camera.aspect < 0.8) d.y -= 0.24;      // tall phones: less ceiling
+  const v = VIEWS[view], k = calm ? 1 : 1 - Math.exp(-dt * 5);
+  if (intro) walk();
+  if (!intro && view !== 'hall') {
+    const d = v.at.clone().sub(v.pos); if (view === 'seat' && camera.aspect < 0.8) d.y -= 0.24;      // tall phones: less ceiling
+    else if (!$('menu').hidden) d.x -= 0.12;                    // make room for the menu
     const len = d.length(), yaw = Math.atan2(d.x, -d.z) - look.yaw, pit = THREE.MathUtils.clamp(Math.asin(d.y / len) + look.pitch, -1.35, 1.2);
-    at = V(Math.sin(yaw) * Math.cos(pit), Math.sin(pit), -Math.cos(yaw) * Math.cos(pit)).multiplyScalar(len).add(pos);
+    cam.pos.lerp(v.pos, k); cam.at.lerp(V(Math.sin(yaw) * Math.cos(pit), Math.sin(pit), -Math.cos(yaw) * Math.cos(pit)).multiplyScalar(len).add(v.pos), k);
   }
-  cam.pos.lerp(pos, k); cam.at.lerp(at, k);
   const need = 2 * Math.atan(Math.tan(rad(v.wide) / 2) / camera.aspect) * 180 / Math.PI;       // keep the subject in frame on tall phones
   cam.fov += (Math.min(96, Math.max(v.fov, need)) - cam.fov) * k;
   camera.position.copy(cam.pos); camera.fov = cam.fov; camera.updateProjectionMatrix(); camera.lookAt(cam.at);
 }
 
-let now = 0, last = 0, dip = 0, next = 6;
+// The lamp stutters: a few uneven drops, then steady again. Shallow, and at most three dips, so it never strobes.
+let now = 0, last = 0, flick = [], next = 5, lamp = 1;
+function stutter() {
+  if (calm) return;
+  if (now > next) { let t = now; flick = Array.from({ length: 3 + Math.floor(Math.random() * 3) }, (_, i) => [t += 0.05 + Math.random() * 0.16, i % 2 ? 1 : 0.55 + Math.random() * 0.3]); flick.push([t + 0.08, 1]); next = t + 4 + Math.random() * 9; }
+  while (flick.length && now >= flick[0][0]) { lamp = flick.shift()[1]; sound.flicker(lamp === 1 ? 1 : 0); }
+}
 function frame(ms) {
   requestAnimationFrame(frame); const t = ms / 1000, dt = Math.min(0.05, t - last); last = t; now += dt; if (!ready) return;
   aim(dt); if (term.draw(now)) glassTex.needsUpdate = true; glass.uniforms.time.value = calm ? 0 : now;
-  if (!calm && now > next) { dip = 0.35; next = now + 7 + Math.random() * 12; } dip = Math.max(0, dip - dt);       // the bulb browns out now and then
-  light.lamp.value = (VIEWS[view].orbit ? 2.2 : 1.25) * (1 - (dip > 0 ? 0.22 * Math.abs(Math.sin(dip * 38)) : 0)); light.crt.value = 1.7 + (calm ? 0 : 0.05 * Math.sin(now * 11));
+  stutter(); light.lamp.value = 1.25 * lamp; light.crt.value = 1.7 + (calm ? 0 : 0.05 * Math.sin(now * 11));
   for (const k of Object.values(keys)) { const to = k.held ? 1 : 0; if (k.down !== to) { k.down += Math.sign(to - k.down) * Math.min(Math.abs(to - k.down), dt * 22); k.o.position.copy(k.y).addScaledVector(k.n, -0.0042 * k.down); } }
-  man.update(now, dt, camera.position, SCREEN, calm);
-  if (said >= 0) { const n = Math.floor((now - said) * 24); if (n <= LINE.length + 24) $('say').textContent = LINE.slice(0, n); if (now - said > 8.5) { said = -1; $('say').hidden = true; } }
+  jake.update(now, dt, camera.position, calm);
+  if (talk) { const n = Math.floor((now - talk.at) * 40); if (n <= talk.text.length + 20) $('say').children[1].textContent = calm ? talk.text : talk.text.slice(0, n); }
   glass.uniforms.sharp.value = 0; renderer.setRenderTarget(low); renderer.setClearColor(0x020302, 1); renderer.clear(); renderer.render(scene, camera);
   renderer.setRenderTarget(null); renderer.clear(); renderer.render(postScene, flat);
   // second pass: depth of everything, then the glass at full resolution
@@ -187,4 +253,5 @@ function frame(ms) {
   scene.traverse(o => { if (o.userData.fx) o.visible = true; });
 }
 requestAnimationFrame(frame);
-window.__proto = { setView, term, keys, sound, get man() { return man; }, get ready() { return ready; }, light };      // for the automated check
+const where = (x, y, z) => { const p = V(x, y, z).project(camera); return [(p.x + 1) / 2, (1 - p.y) / 2]; };
+window.__proto = { go, where, term, keys, sound, light, get view() { return view; }, get level() { return level; }, get ready() { return ready; } };      // for the automated check

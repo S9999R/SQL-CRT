@@ -1,6 +1,7 @@
 # Room prototype
 
-A look test for the SQL-CRT game: the room, computer, keyboard, mouse and the man. No SQL is checked yet.
+The start of the SQL-CRT game: you walk in, Jake tells you to sit, and you pick a chapter and sub-level.
+Chapter 6 has its examples, explanations and hints (`levels.js`). No SQL is checked yet.
 
 Serve this folder over HTTP and open it (opening the file directly will not load the model):
 
@@ -10,6 +11,8 @@ Serve this folder over HTTP and open it (opening the file directly will not load
 
     pip install bpy==5.3.1
     python art/build_scene.py --out prototype/assets --samples 32
+
+Check it in a browser (needs Playwright): `node test/room.check.mjs [screenshot-folder]`
 
 Add `--only man,computer` to re-bake just those textures, or `--preview shot.png` for a quick still.
 `vendor/` holds three.js 0.188.0 (MIT) and the VT323 font (OFL-1.1).

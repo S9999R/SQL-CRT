@@ -1,18 +1,19 @@
 import * as THREE from 'three';
-// Moves the man's bones directly: breathing, following you with his blank face, and pointing at the screen.
+// Moves Jake's bones directly: breathing, following you with his blank face, and pointing at the screen.
 const YAW = THREE.MathUtils.degToRad(-20);                       // how he was turned in Blender
 const UP = new THREE.Vector3(0, 1, 0), FWD = new THREE.Vector3(Math.sin(YAW), 0, Math.cos(YAW)), LEFT = new THREE.Vector3(Math.cos(YAW), 0, -Math.sin(YAW));
 const q = () => new THREE.Quaternion(), rot = (axis, a) => q().setFromAxisAngle(axis, a), ease = t => t * t * (3 - 2 * t);
 
-export class Man {
+export class Jake {
   constructor(root) {
     root.updateMatrixWorld(true); this.b = {};
     root.traverse(o => { if (o.isBone) { const w = o.getWorldQuaternion(q()); this.b[o.name] = { o, rest: o.quaternion.clone(), w, inv: w.clone().invert(), at: o.getWorldPosition(new THREE.Vector3()) }; } });
-    this.point = 0; this.yaw = 0; this.pitch = 0; this.until = 0;
+    this.point = 0; this.yaw = 0; this.pitch = 0; this.until = 0; this.target = new THREE.Vector3(0, 1, 0);
   }
   set(name, r) { const b = this.b[name]; b.o.quaternion.copy(b.rest).multiply(b.inv).multiply(r).multiply(b.w); }   // r is a turn in room axes
-  explain(now, seconds) { this.until = now + seconds; }
-  update(now, dt, camera, screen, calm) {
+  gesture(now, seconds, target) { this.until = now + seconds; this.target = target; }
+  update(now, dt, camera, calm) {
+    const screen = this.target;
     const talking = now < this.until, k = 1 - Math.exp(-dt * 3), sway = calm ? 0 : 1;
     this.point = Math.max(0, Math.min(1, this.point + (talking ? dt : -dt) / 0.9)); const p = ease(this.point);
     const glance = talking && (now % 4.5) < 2, d = (glance ? screen : camera).clone().sub(this.b.head.at).normalize();

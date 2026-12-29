@@ -39,10 +39,17 @@ export class Sound {
     for (const size of [1, 2, 4]) for (const up of [false, true]) this.takes[size + up] = [1, 2, 3, 4, 5].map(seed => {
       const s = keySample(c.sampleRate, { up, size, seed }), b = c.createBuffer(1, s.length, c.sampleRate); b.copyToChannel(s, 0); return b;
     });
-    // mains hum from the lamp and the computer fan
-    let y = 0; const fan = c.createBufferSource(); fan.buffer = buf(4, () => (y += ((r() * 2 - 1) - y) * 0.03)); fan.loop = true;
-    const g = c.createGain(); g.gain.value = 0.10; fan.connect(g).connect(this.out); fan.start();
-    for (const [f, a] of [[60, 0.010], [120, 0.007], [240, 0.002]]) { const o = c.createOscillator(), k = c.createGain(); o.frequency.value = f; k.gain.value = a; o.connect(k).connect(this.out); o.start(); }
+    // Backrooms-style light hum: a mains buzz with two slightly different pitches, so it slowly beats
+    this.hum = c.createGain(); this.hum.gain.value = 0; this.hum.connect(this.out); this.hum.gain.linearRampToValueAtTime(1, c.currentTime + 2);
+    const add = (node, level, ...via) => { const g = c.createGain(); g.gain.value = level; [node, ...via, g, this.hum].reduce((x, y) => (x.connect(y), y)); node.start(); return g; };
+    const osc = (type, f) => { const o = c.createOscillator(); o.type = type; o.frequency.value = f; return o; };
+    const filter = (type, f, q = 0.7) => { const n = c.createBiquadFilter(); n.type = type; n.frequency.value = f; n.Q.value = q; return n; };
+    add(osc('sine', 60), 0.030); add(osc('sawtooth', 119.7), 0.085, filter('bandpass', 480, 0.8)); add(osc('sawtooth', 120.3), 0.110, filter('bandpass', 1100, 1.4));
+    add(osc('sawtooth', 240.4), 0.016, filter('highpass', 2200));
+    let y = 0; const air = c.createBufferSource(); air.buffer = buf(4, () => (y += ((r() * 2 - 1) - y) * 0.03)); air.loop = true; add(air, 0.10);
+    const drift = osc('sine', 0.11), depth = c.createGain(); depth.gain.value = 0.18; drift.connect(depth).connect(this.hum.gain); drift.start();
+    this.noise = buf(1, () => r() * 2 - 1);
+    this.filter = filter; this.osc = osc;
   }
   key(code, up, pan = 0) {
     if (!this.ctx || this.muted) return;
@@ -51,6 +58,26 @@ export class Sound {
     s.buffer = this.takes[size + up][Math.floor(Math.random() * 5)]; s.playbackRate.value = 0.97 + Math.random() * 0.06;
     g.gain.value = (up ? 0.32 : 0.55) * (0.85 + Math.random() * 0.3); if (p.pan) p.pan.value = pan;
     s.connect(g).connect(p); p.connect(this.out); p.connect(this.room); s.start();
+  }
+  // one filtered burst of noise: footsteps, thuds, crackle
+  hit(freq, decay, level, delay = 0, type = 'lowpass') {
+    if (!this.ctx || this.muted) return; const c = this.ctx, t = c.currentTime + delay, s = c.createBufferSource(), g = c.createGain(), f = this.filter(type, freq);
+    s.buffer = this.noise; g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(level, t + 0.004); g.gain.exponentialRampToValueAtTime(0.0001, t + decay);
+    s.connect(f).connect(g); g.connect(this.out); g.connect(this.room); s.start(t, Math.random() * 0.5); s.stop(t + decay + 0.02);
+  }
+  creak(seconds, from, to, level) {                 // stick-slip: a slow pulse train ringing through metal
+    if (!this.ctx || this.muted) return; const c = this.ctx, t = c.currentTime, o = this.osc('sawtooth', from), f = this.filter('bandpass', 700, 5), g = c.createGain();
+    o.frequency.linearRampToValueAtTime(to, t + seconds * 0.6); o.frequency.linearRampToValueAtTime(from * 0.8, t + seconds); f.frequency.linearRampToValueAtTime(1250, t + seconds);
+    g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(level, t + 0.15); g.gain.linearRampToValueAtTime(0, t + seconds);
+    o.connect(f).connect(g); g.connect(this.out); g.connect(this.room); o.start(); o.stop(t + seconds);
+  }
+  step() { this.hit(170, 0.13, 0.9); this.hit(900, 0.05, 0.12, 0.02); }
+  open() { this.hit(1800, 0.04, 0.5, 0, 'bandpass'); this.hit(260, 0.10, 0.6, 0.03); this.creak(1.3, 26, 58, 0.16); }
+  shut() { this.hit(110, 0.5, 1.6); this.hit(1500, 0.06, 0.4, 0.02, 'bandpass'); }
+  sit() { this.hit(520, 0.35, 0.35, 0, 'bandpass'); this.hit(150, 0.2, 0.7, 0.38); }
+  flicker(level) {                                  // called as the lamp drops (0) and recovers (1)
+    if (!this.ctx) return; this.hum.gain.setTargetAtTime(0.35 + 0.65 * level, this.ctx.currentTime, 0.008);
+    this.hit(3600, 0.018 + Math.random() * 0.03, 0.10 + Math.random() * 0.12, 0, 'bandpass');
   }
   setMuted(m) { this.muted = m; if (this.ctx) this.out.gain.setTargetAtTime(m ? 0 : 0.9, this.ctx.currentTime, 0.02); }
 }
