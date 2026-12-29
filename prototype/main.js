@@ -6,8 +6,8 @@ import { Jake } from './man.js';
 import { CHAPTERS } from './levels.js';
 
 const $ = id => document.getElementById(id), canvas = $('view');
-const calm = matchMedia('(prefers-reduced-motion: reduce)').matches;
-const sound = new Sound(), term = new Terminal();
+const calm = matchMedia('(prefers-reduced-motion: reduce)').matches, phone = matchMedia('(hover:none) and (pointer:coarse)').matches;
+const sound = new Sound(phone), term = new Terminal();
 const V = (x, y, z) => new THREE.Vector3(x, y, z);
 
 // ---- where the player can be (metres; y up, -z is towards the back wall)
@@ -87,7 +87,7 @@ new GLTFLoader(manager).load('assets/room.glb', g => {
     fragmentShader: 'varying vec2 u; varying vec3 n,v; uniform float k; void main(){ float f=abs(dot(normalize(n),normalize(v))); gl_FragColor=vec4(vec3(1.,.74,.44)*k*.030*u.y*u.y*f*f,1.); }',
   })); cone.position.set(0.22, 1.40, -0.45); cone.userData.fx = true; scene.add(cone);
 });
-manager.onLoad = async () => { try { await document.fonts.load('32px VT323'); } catch { /* falls back to monospace */ } term.dirty = true; ready = true; $('load').remove(); $('title').hidden = $('enter').hidden = false; $('enter').focus(); };
+manager.onLoad = async () => { try { await document.fonts.load('32px VT323'); } catch { /* falls back to monospace */ } term.dirty = true; ready = true; $('load').remove(); $('title').hidden = $('enter').hidden = false; $('enter').focus(); if (phone) $('computer').showModal(); };
 
 // ---- typing: real keys, taps on the 3D keys, and phone keyboards all end up here
 const CODE = { ' ': 'Space', '-': 'Minus', '_': 'Minus', '=': 'Equal', '+': 'Equal', ',': 'Comma', '<': 'Comma', '.': 'Period', '>': 'Period', '/': 'Slash', '?': 'Slash', ';': 'Semicolon', ':': 'Semicolon', "'": 'Quote', '"': 'Quote', '[': 'BracketLeft', ']': 'BracketRight', '\\': 'Backslash', '`': 'Backquote', '!': 'Digit1', '@': 'Digit2', '#': 'Digit3', '$': 'Digit4', '%': 'Digit5', '^': 'Digit6', '&': 'Digit7', '*': 'Digit8', '(': 'Digit9', ')': 'Digit0' };
@@ -145,7 +145,7 @@ canvas.addEventListener('pointerup', e => {
 });
 
 // ---- moving between the chair, the screen and Jake
-const click = matchMedia('(pointer:coarse)').matches ? 'Tap' : 'Click';
+const click = phone ? 'Tap' : 'Click';
 const HINTS = { seat: `${click} the screen to type. ${click} Jake for help.`, screen: `${click} the screen again to lean back.`, jake: `${click} Jake again to turn away.` };
 function go(to) {
   view = to; look.yaw = look.pitch = 0; $('hint').textContent = HINTS[to]; if (to !== 'screen') $('kb').blur();
@@ -188,6 +188,7 @@ for (const c of CHAPTERS) {
   $('menu').append(d);
 }
 $('levels').onclick = () => { if ($('menu').hidden) toggleMenu(true); else if (level) toggleMenu(false); };
+addEventListener('click', () => { if (sound.ctx) sound.start(); });        // a phone pauses sound after a call or an app switch; any tap brings it back
 $('mute').onclick = () => { sound.start(); sound.setMuted(!sound.muted); $('mute').textContent = 'Sound: ' + (sound.muted ? 'off' : 'on'); };
 
 // ---- walking in: [seconds, position, looking at]
@@ -233,9 +234,8 @@ function aim(dt) {
 // The lamp stutters: a few uneven drops, then steady again. Shallow, and at most three dips, so it never strobes.
 let now = 0, last = 0, flick = [], next = 5, lamp = 1;
 function stutter() {
-  if (calm) return;
   if (now > next) { let t = now; flick = Array.from({ length: 3 + Math.floor(Math.random() * 3) }, (_, i) => [t += 0.05 + Math.random() * 0.16, i % 2 ? 1 : 0.55 + Math.random() * 0.3]); flick.push([t + 0.08, 1]); next = t + 4 + Math.random() * 9; }
-  while (flick.length && now >= flick[0][0]) { lamp = flick.shift()[1]; sound.flicker(lamp === 1 ? 1 : 0); }
+  while (flick.length && now >= flick[0][0]) { const level = flick.shift()[1]; if (!calm) lamp = level; sound.flicker(level === 1 ? 1 : 0); }
 }
 function frame(ms) {
   requestAnimationFrame(frame); const t = ms / 1000, dt = Math.min(0.05, t - last); last = t; now += dt; if (!ready) return;

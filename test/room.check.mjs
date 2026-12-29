@@ -8,6 +8,8 @@ async function play(name, options, walk) {
   const p = await browser.newPage(options); p.on('pageerror', e => errors.push(name + ': ' + e.message)); p.on('console', m => m.type() === 'error' && errors.push(name + ': ' + m.text()));
   const shot = async n => { if (out) await p.screenshot({ path: `${out}/${name}-${n}.png` }); }, is = k => p.evaluate(k => __proto[k], k), line = () => p.evaluate(() => __proto.term.line), said = () => p.textContent('#say p');
   await p.goto(`http://127.0.0.1:${server.address().port}/`); await p.waitForFunction('window.__proto?.ready'); await p.waitForTimeout(300); await shot('1-hall');
+  assert.equal(await p.isVisible('#computer'), !!options.hasTouch, 'only phones get the computer notice');
+  if (options.hasTouch) { await shot('0-notice'); await p.tap('text=Play on phone anyway'); assert.ok(await p.isHidden('#computer')); }
   await p.click('#enter');
   if (walk) { await p.waitForTimeout(900); await shot('2-door'); await p.waitForFunction(() => /Sit down/.test(document.querySelector('#say p').textContent)); await shot('2-sit'); }
   await p.waitForSelector('#menu:not([hidden])', { timeout: 30000 }); assert.equal(await is('view'), 'seat'); await p.waitForTimeout(400); await shot('3-menu');
@@ -25,5 +27,5 @@ async function play(name, options, walk) {
   await p.keyboard.type('x'); assert.equal(await is('view'), 'screen', 'typing leans in'); await p.keyboard.press('Escape'); assert.equal(await is('view'), 'seat');
   await p.close();
 }
-try { await play('desktop', { viewport: { width: 1280, height: 720 }, reducedMotion: 'no-preference' }, true); await play('phone', { viewport: { width: 390, height: 844 }, reducedMotion: 'reduce' }, false); assert.deepEqual(errors, []); console.log('room check passed'); }
+try { await play('desktop', { viewport: { width: 1280, height: 720 }, reducedMotion: 'no-preference' }, true); await play('phone', { viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true, reducedMotion: 'reduce' }, false); assert.deepEqual(errors, []); console.log('room check passed'); }
 finally { await browser.close(); server.close(); }

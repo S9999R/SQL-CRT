@@ -26,9 +26,9 @@ export function keySample(rate, { up = false, size = 1, seed = 1 }) {
 }
 
 export class Sound {
-  constructor() { this.muted = false; this.ctx = null; this.takes = {}; }
+  constructor(phone = false) { this.phone = phone; this.muted = false; this.ctx = null; this.takes = {}; }
   start() {                                       // browsers only allow this from a key press or a tap
-    if (this.ctx) { if (this.ctx.state === 'suspended') this.ctx.resume(); return; }
+    if (this.ctx) { if (this.ctx.state !== 'running') this.ctx.resume(); return; }
     const C = window.AudioContext || window.webkitAudioContext; if (!C) return;
     const c = this.ctx = new C(), r = rng(99);
     this.out = c.createGain(); this.out.gain.value = this.muted ? 0 : 0.9; this.out.connect(c.destination);
@@ -40,12 +40,14 @@ export class Sound {
       const s = keySample(c.sampleRate, { up, size, seed }), b = c.createBuffer(1, s.length, c.sampleRate); b.copyToChannel(s, 0); return b;
     });
     // Backrooms-style light hum: a mains buzz with two slightly different pitches, so it slowly beats
-    this.hum = c.createGain(); this.hum.gain.value = 0; this.hum.connect(this.out); this.hum.gain.linearRampToValueAtTime(1, c.currentTime + 2);
+    this.hum = c.createGain(); this.hum.connect(this.out); this.hum.gain.setValueAtTime(0, c.currentTime); this.hum.gain.linearRampToValueAtTime(1, c.currentTime + 2);
     const add = (node, level, ...via) => { const g = c.createGain(); g.gain.value = level; [node, ...via, g, this.hum].reduce((x, y) => (x.connect(y), y)); node.start(); return g; };
     const osc = (type, f) => { const o = c.createOscillator(); o.type = type; o.frequency.value = f; return o; };
     const filter = (type, f, q = 0.7) => { const n = c.createBiquadFilter(); n.type = type; n.frequency.value = f; n.Q.value = q; return n; };
     add(osc('sine', 60), 0.030); add(osc('sawtooth', 119.7), 0.085, filter('bandpass', 480, 0.8)); add(osc('sawtooth', 120.3), 0.110, filter('bandpass', 1100, 1.4));
     add(osc('sawtooth', 240.4), 0.016, filter('highpass', 2200));
+    // phone speakers play almost nothing below 500 Hz, so there the buzz is carried by its upper harmonics
+    if (this.phone) { add(osc('sawtooth', 119.8), 0.34, filter('bandpass', 1500, 0.9)); add(osc('sawtooth', 120.4), 0.24, filter('bandpass', 2700, 1.2)); }
     let y = 0; const air = c.createBufferSource(); air.buffer = buf(4, () => (y += ((r() * 2 - 1) - y) * 0.03)); air.loop = true; add(air, 0.10);
     const drift = osc('sine', 0.11), depth = c.createGain(); depth.gain.value = 0.18; drift.connect(depth).connect(this.hum.gain); drift.start();
     this.noise = buf(1, () => r() * 2 - 1);

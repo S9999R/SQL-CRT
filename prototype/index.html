@@ -41,6 +41,11 @@ button:focus-visible,summary:focus-visible{outline:3px solid #8dffae;outline-off
 #menu:not([hidden])~#say{left:auto;right:24px;transform:none;width:min(480px,calc(100% - 440px))}
 [hidden]{display:none!important}
 #kb{position:fixed;left:0;top:0;width:1px;height:1px;opacity:0;border:0;padding:0;font-size:16px}
+dialog{width:min(360px,calc(100% - 32px));padding:18px;color:inherit;font:inherit;font-size:24px;line-height:1.15;background:#0b0c0a;border:2px solid #8b8468}
+dialog::backdrop{background:#000b}
+dialog h2{margin:0 0 8px;font:inherit;font-size:30px;color:#8dffae}
+dialog p{margin:0 0 16px}
+dialog button{width:100%}
 #load{position:fixed;inset:0;display:grid;place-content:center;background:#070806;font-size:28px;text-align:center}
 @media(max-width:640px){#menu{left:12px;top:auto;bottom:12px;transform:none;max-height:62%}#say{font-size:23px;bottom:46px}#menu:not([hidden])~#say{left:12px;right:12px;width:auto;top:70px;bottom:auto}#hint{font-size:19px}#title{font-size:56px}}
 </style>
@@ -50,6 +55,7 @@ button:focus-visible,summary:focus-visible{outline:3px solid #8dffae;outline-off
 <canvas id="view" aria-label="A dark room with a CRT computer on a desk and a faceless man standing beside it"></canvas>
 <h1 id="title" hidden>SQL-CRT</h1>
 <button id="enter" hidden>Open the door</button>
+<dialog id="computer" aria-labelledby="best"><form method="dialog"><h2 id="best">Best on a computer</h2><p>You type a lot in this game. For the best experience, open it on a computer with a keyboard.</p><button>Play on phone anyway</button></form></dialog>
 <nav hidden><button id="levels">Levels</button><button id="mute">Sound: on</button></nav>
 <section id="menu" aria-label="Levels" hidden><h1>Where do you want to start?</h1></section>
 <section id="say" aria-label="Jake" hidden><h2>Jake</h2><p aria-live="polite"></p><div></div></section>
