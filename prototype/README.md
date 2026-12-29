@@ -15,4 +15,6 @@ Serve this folder over HTTP and open it (opening the file directly will not load
 Check it in a browser (needs Playwright): `node test/room.check.mjs [screenshot-folder]`
 
 Add `--only man,computer` to re-bake just those textures, or `--preview shot.png` for a quick still.
+Jake has two looks: `--look office` (the default, used in the game) and `--look cowboy` (a design, not in the game yet; `--mask pale|dark`).
+`--portrait FOLDER` renders design pictures of Jake instead of baking.
 `vendor/` holds three.js 0.188.0 (MIT) and the VT323 font (OFL-1.1).

@@ -15,6 +15,9 @@ ap.add_argument('--samples', type=int, default=256)
 ap.add_argument('--scale', type=float, default=1.0, help='texture size multiplier')
 ap.add_argument('--only', default='', help='comma list of groups to bake; the model is always exported')
 ap.add_argument('--preview', help='render a Cycles still instead of baking')
+ap.add_argument('--look', choices=('office', 'cowboy'), default='office', help="Jake's clothes")
+ap.add_argument('--mask', choices=('pale', 'dark'), default='pale', help='mask colour for the cowboy look')
+ap.add_argument('--portrait', help='folder for design pictures of Jake (front, side, back, mask, room) instead of baking')
 A = ap.parse_args()
 OUT = os.path.abspath(A.out)
 random.seed(6)
@@ -81,6 +84,10 @@ M = dict(
     shirt=mat('shirt', (.60, .60, .55), dirt=.16, scale=5, bump=.9, bumpscale=11, stretch=(1.6, 1.6, .7)),
     trousers=mat('trousers', (.055, .058, .07), dirt=.3, bump=.7, bumpscale=9, stretch=(2, 2, .6)),
     tie=mat('tie', (.20, .025, .025), dirt=.3), leather=mat('leather', (.035, .022, .016)),
+    tee=mat('tee', (.23, .23, .235), dirt=.25, scale=6, bump=.7, bumpscale=12, stretch=(1.6, 1.6, .7)),
+    jacket=mat('jacket', (.030, .029, .030), rough=.48, dirt=.45, scale=12, bump=.5, bumpscale=10, stretch=(1.5, 1.5, .8)),
+    pants=mat('pants', (.020, .020, .024), dirt=.3, bump=.7, bumpscale=9, stretch=(2, 2, .6)), felt=mat('felt', (.022, .021, .021), rough=.95, dirt=.4, scale=14),
+    mask=mat('mask', (.50, .47, .40) if A.mask == 'pale' else (.075, .075, .08), rough=.6, dirt=.45, scale=13), void=mat('void', (.001, .001, .001), rough=1),
     skin=mat('skin', (.56, .37, .27), dirt=.10, scale=9), hair=mat('hair', (.050, .034, .024), dirt=.6, scale=16, stretch=(3, 3, .5)),
 )
 
@@ -395,12 +402,97 @@ add(loft([ell((0, y, z), a, b, 20, 2.1) for z, a, b, y in ((1.505, .078, .076, .
 add(loft([[(a, y + b, z) for a, b in rrect(w, .016, .004, 1)] for z, w, y in ((1.528, .034, -.072), (1.512, .038, -.080), (1.488, .024, -.090))], 'knot', 'tie', G), fix('chest'))
 add(loft([[(a, y + b, z) for a, b in rrect(w, .009, .003, 1)] for z, w, y in ((1.490, .026, -.090), (1.44, .040, -.114), (1.36, .054, -.131), (1.26, .064, -.134), (1.16, .072, -.130), (1.095, .076, -.128), (1.05, .006, -.128))], 'tie', 'tie', G), w_torso)
 
+# the cowboy look: black jacket over a grey t-shirt, black trousers, black hat, and a mask with two eye holes and no mouth
+def cowboy():
+    gone = ('pelvis', 'hair', 'lock', 'collar', 'band', 'knot', 'tie')
+    for o, w in man[:]:
+        n = o.name.split('.')[0]
+        if n in gone: man.remove((o, w)); groups[G].remove(o); bpy.data.objects.remove(o); continue
+        new = dict(shirt='tee', sleeve='jacket', cuff='jacket', leg='pants', belt='black', shoe='black').get(n)
+        if new: o.data.materials[0] = M[new]
+        if n in ('sleeve', 'cuff'):
+            for v, d in [(v, v.normal.copy()) for v in o.data.vertices]: v.co += d * .006
+    add(loft([ell((0, .012, z), a, b, 20, 2.3) for z, a, b in ((.70, .012, .050), (.75, .034, .074), (.80, .072, .090), (.85, .122, .101), (.90, .157, .110), (.96, .166, .114), (1.03, .163, .111))], 'pelvis', 'pants', G, smooth=80), fix('hips'))
+    def body(th, z, off):                            # th: 0 = front, +90 = his left
+        for (z0, a0, b0, y0), (z1, a1, b1, y1) in zip(torso, torso[1:]):
+            if z <= z1: break
+        t = max(0, min(1, (z - z0) / (z1 - z0))); s, c = math.sin(th), math.cos(th); f = lambda x: math.copysign(abs(x) ** .8, x)
+        return Vector(((lerp(a0, a1, t) + off) * f(s), lerp(y0, y1, t) - (lerp(b0, b1, t) + off) * f(c), z))
+    # jacket: a thick open shell, hanging a little loose at the hem
+    J = [(.875, .036, 27), (.885, .040, 27), (.93, .036, 26), (1.02, .032, 24), (1.12, .028, 21), (1.22, .024, 18), (1.32, .020, 17), (1.40, .017, 18), (1.45, .015, 21), (1.48, .014, 26), (1.505, .012, 34)]
+    def at(z, k):
+        for p, q in zip(J, J[1:]):
+            if z <= q[0]: break
+        return lerp(p[k], q[k], max(0, min(1, (z - p[0]) / (q[0] - p[0]))))
+    def strip(z, a0, a1, hi, lo, n):                 # closed ring: out along the surface, back underneath
+        A_ = [math.radians(lerp(a0, a1, i / n)) for i in range(n + 1)]
+        return [body(a, z, hi) for a in A_] + [body(a, z, lo) for a in reversed(A_)]
+    add(loft([strip(z, g, 360 - g, off, off - .012, 36) for z, off, g in J], 'jacket', 'jacket', G), w_torso)
+    for sx in (-1, 1):
+        L = [(1.19, 1), (1.25, 6), (1.32, 13), (1.39, 21), (1.425, 25), (1.432, 14), (1.47, 13)]
+        add(loft([strip(z, sx * (at(z, 2) - 1), sx * (at(z, 2) + w), at(z, 1) + .010, at(z, 1) - .002, 5) for z, w in L], 'lapel', 'jacket', G, smooth=30), w_torso)
+        add(tube([body(math.radians(sx * at(z, 2)), z, at(z, 1) - .003) for z in (.885, .95, 1.03, 1.11, 1.19)], .0028, 'zip', 'steel', G, 6), w_torso)
+        add(loft([strip(z, sx * a, sx * (a + 7), at(z, 1) + .004, at(z, 1) - .004, 3) for z, a in ((.945, 50), (1.00, 44), (1.05, 39))], 'pocket', 'jacket', G, smooth=20), w_torso)
+        rings = []
+        for th, r, z in ((30, .128, 1.452), (46, .132, 1.468), (70, .124, 1.494), (100, .112, 1.516), (140, .102, 1.530), (180, .099, 1.534)):
+            t = math.radians(th); q = lambda r, z: (sx * math.sin(t) * r, .014 - math.cos(t) * r, z)
+            rings.append([q(.080, 1.556), q(.090, 1.560), q(r + .008, z), q(r - .004, z - .005)])
+        add(loft(rings, 'collarJ', 'jacket', G, smooth=30), fix('chest'))
+    add(loft([ell((0, y, z), a, b, 20, 2.1) for z, a, b, y in ((1.500, .092, .080, .012), (1.522, .080, .074, .012), (1.530, .070, .067, .012), (1.526, .060, .058, .012))], 'neckline', 'tee', G, (False, False)), fix('chest'))
+    # hair that shows below the hat
+    N = 40; rings = []
+    for t, off in ((0, .003), (.03, .010), (.25, .015), (.6, .015), (1, .010)):
+        rings.append([skull(2 * math.pi * i / N, lerp(hairline(2 * math.pi * i / N), 1.768, t), off + (.003 if i % 2 else -.003) * (1 - t)) + Vector((0, 0, (-.012 if i % 2 else .004) * (1 - t) * (t < .1) * (1 + math.sin(i * 2.3) * .5))) for i in range(N)])
+    add(loft(rings, 'hair', 'hair', G, (False, True), smooth=40), fix('head'))
+    # mask: a hard shell with a brow, a nose and two holes; behind the holes there is only black
+    eye = lambda sx: (sx * 24, 1.694)
+    def face(a, z, off):
+        g = lambda da, dz, wa, wz: math.exp(-((a - da) / wa) ** 2 - ((z - dz) / wz) ** 2)
+        off += .013 * g(0, 1.664, 7, .020) + .005 * g(0, 1.690, 5, .022) + .005 * g(0, 1.722, 40, .010) + .004 * (g(38, 1.655, 14, .018) + g(-38, 1.655, 14, .018)) - .004 * (g(24, 1.694, 11, .013) + g(-24, 1.694, 11, .013)) + .003 * g(0, 1.592, 22, .014)
+        return skull(math.radians(a), z, off)
+    def shell(name, material, hi, lo, z0, z1, wide, nz, na):
+        rings = []
+        for i in range(nz + 1):
+            z = lerp(z0, z1, i / nz); W = wide * (.62 + .38 * ss(z0, z0 + .055, z)); ang = [lerp(-W, W, k / na) for k in range(na + 1)]
+            rings.append([face(a, z, hi) for a in ang] + [face(a, z, lo) for a in reversed(ang)])
+        return add(loft(rings, name, material, G, smooth=60), fix('head'))
+    m = shell('mask', 'mask', .017, .011, 1.574, 1.746, 78, 34, 44)
+    for sx in (-1, 1):
+        a, z = eye(sx); c = face(a, z, .012); bm = bmesh.new(); bmesh.ops.create_uvsphere(bm, u_segments=20, v_segments=12, radius=1)
+        for v in bm.verts: v.co = Vector((v.co.x * .0205, v.co.y * .030, v.co.z * .0140))
+        bm.transform(Matrix.Translation(c) @ Matrix.Rotation(math.radians(a * .8), 4, 'Z') @ Matrix.Rotation(math.radians(sx * -8), 4, 'Y'))
+        cut = finish(bm, 'cut', 'void', 'cutters'); md = m.modifiers.new('eye', 'BOOLEAN'); md.object = cut; md.operation = 'DIFFERENCE'; md.solver = 'EXACT'
+        bpy.context.view_layer.objects.active = m; bpy.ops.object.modifier_apply(modifier='eye'); bpy.data.objects.remove(cut)
+    groups.pop('cutters')
+    for sx in (-1, 1):
+        add(loft([[skull(math.radians(sx * a), z, o) for a, o in ((3, .0055), (14, .006), (26, .006), (38, .006), (50, .0055), (50, .001), (3, .001))] for z in (1.664, 1.680, 1.694, 1.708, 1.726)], 'eyes', 'void', G), fix('head'))
+    add(loft([[skull(math.radians(a), z, o) for z, o in ((1.690, .016), (1.704, .016), (1.704, .0225), (1.690, .0225))] for a in range(72, 289, 12)], 'strap', 'black', G, smooth=60), fix('head'))
+    # hat: pinched crown and a brim that rises at the sides and dips in front
+    H0 = Matrix.Translation((0, .004, 1.762)) @ Matrix.Rotation(math.radians(5), 4, 'X'); N = 48
+    def hat(name, rows, material='felt', **k): return add(loft([[H0 @ Vector(f(2 * math.pi * i / N)) for i in range(N)] for f in rows], name, material, G, **k), fix('head'))
+    def crown(t, k=1, grow=0):
+        def f(th):
+            d = abs(math.degrees(math.atan2(math.sin(th), math.cos(th)))); p = 1 - .17 * t * math.exp(-((d - 42) / 20) ** 2)
+            x, y = (lerp(.103, .086, t) * p + grow) * k * math.sin(th), -(lerp(.126, .112, t) * p + grow) * k * math.cos(th)
+            z = .128 * t + (.010 * math.cos(th) * t if k == 1 else .010 * math.cos(th) * k + .012 * (1 - k) - .034 * math.exp(-(x / .030) ** 2) * min(1, (1 - k) * 3.5))
+            return x, y, z
+        return f
+    def brim(t, dz):
+        def f(th):
+            s2 = math.sin(th) ** 2
+            return lerp(.100, .186, t) * math.sin(th) * (1 - .10 * t * t * s2), -lerp(.123, .215, t) * math.cos(th), dz + .062 * s2 * t ** 2.2 - .020 * (1 - s2) * t ** 1.5
+        return f
+    hat('crown', [crown(t) for t in (0, .2, .45, .7, .88, .97)] + [crown(1, k) for k in (.95, .82, .62, .40, .18, .03)], smooth=60)
+    hat('brim', [brim(t, 0) for t in (0, .25, .5, .75, .93, 1)] + [brim(t, .006) for t in (1, .93, .75, .5, .25, 0)], caps=(False, False), smooth=60)
+    hat('hatband', [crown(.05, 1, .001), crown(.06, 1, .004), crown(.21, 1, .004), crown(.22, 1, .001)], 'black', caps=(False, False), smooth=30)
+if A.look == 'cowboy': cowboy()
+
 bones = {'hips': (None, (0, 0, .92), (0, 0, 1.05)), 'spine': ('hips', (0, 0, 1.05), (0, 0, 1.22)), 'chest': ('spine', (0, 0, 1.22), (0, 0, 1.50)), 'head': ('chest', (0, .01, 1.555), (0, .01, 1.80))}
 for s, sx in (('L', 1), ('R', -1)):
     bones['upper.' + s] = ('chest', (sx * .188, .008, 1.432), (sx * .252, .022, 1.150)); bones['fore.' + s] = ('upper.' + s, (sx * .252, .022, 1.150), (sx * .272, -.055, .905)); bones['hand.' + s] = ('fore.' + s, (sx * .272, -.055, .905), (sx * .28, -.06, .80))
 place = Matrix.Translation((.86, 1.03, 0)) @ Matrix.Rotation(math.radians(-20), 4, 'Z')
 for o, w in man:
-    if o.name.split('.')[0] in ('head', 'hair', 'lock'):
+    if o.name.split('.')[0] in ('head', 'hair', 'lock', 'mask', 'eyes', 'strap'):
         for v in o.data.vertices: v.co = Vector((v.co.x * HEADK, v.co.y * HEADK, 1.572 + (v.co.z - 1.572) * HEADK))
     acc = {}
     for v in o.data.vertices:
@@ -456,6 +548,24 @@ if A.preview:
     cam.location = (0, -3.6, 1.6); cam.rotation_euler = (math.radians(86), 0, 0); cam.data.sensor_fit = 'VERTICAL'; cam.data.angle = math.radians(50)
     scene.render.resolution_x, scene.render.resolution_y = 960, 540; cy.use_denoising = True
     scene.view_settings.view_transform = 'Standard'; scene.render.filepath = os.path.abspath(A.preview); bpy.ops.render.render(write_still=True); sys.exit()
+
+if A.portrait:
+    cam = bpy.data.objects.new('cam', bpy.data.cameras.new('cam')); scene.collection.objects.link(cam); scene.camera = cam; cam.data.sensor_fit = 'VERTICAL'
+    scene.view_settings.view_transform = 'Standard'
+    def aim(o, pos, at): o.location = pos; o.rotation_euler = (Vector(at) - Vector(pos)).to_track_quat('-Z', 'Y').to_euler()
+    def shot(name, pos, at, fov, w, h):
+        aim(cam, pos, at); cam.data.angle = math.radians(fov); scene.render.resolution_x, scene.render.resolution_y = w, h
+        scene.render.filepath = os.path.abspath(f'{A.portrait}/{name}.png'); bpy.ops.render.render(write_still=True)
+    shot('room', (.06, -.72, 1.34), (.40, .6, 1.17), 53, 960, 540)
+    for o in scene.objects: o.hide_render = o.type != 'CAMERA' and o is not joined['man'][0]     # then alone, in plain studio light
+    bg.inputs[0].default_value = (.13, .135, .15, 1); bg.inputs[1].default_value = .55
+    for name, yaw in (('front', 0), ('side', 50), ('back', 180), ('mask', 14)):
+        turn = lambda x, y, z: place @ Matrix.Rotation(math.radians(yaw), 4, 'Z') @ Vector((x, y, z))
+        ls = [light('key', 'AREA', (0, 0, 0), 62, (1, .95, .88), size=1.0), light('rim', 'AREA', (0, 0, 0), 110, (.8, .9, 1), size=.8), light('fill', 'AREA', (0, 0, 0), 14, (1, 1, 1), size=2)]
+        for o, pos in zip(ls, ((-1.6, -2.0, 2.5), (1.5, 1.7, 2.5), (1.9, -2.2, 1.2))): aim(o, turn(*pos), turn(0, 0, 1.2))
+        shot(name, turn(0, -5.0, 1.15), turn(0, 0, .99), 25, 540, 960) if name != 'mask' else shot(name, turn(0, -1.6, 1.66), turn(0, 0, 1.70), 20, 720, 720)
+        for o in ls: bpy.data.objects.remove(o)
+    sys.exit()
 
 # ---------------------------------------------------------------- bake one texture per light
 bk = scene.render.bake; bk.use_pass_glossy = False; bk.use_pass_transmission = False; bk.use_pass_emit = True; bk.margin = 6
