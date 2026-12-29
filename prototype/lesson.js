@@ -21,7 +21,7 @@ export class Lesson {
   leave() { this.turn++; this.busy = this.ui.term.busy = false; if (this.mode === 'test') this.ui.jake().hold(false); this.mode = null; }
   explain(page = 0) {
     const { ui, level } = this; ui.go('seat');                  // so the example and Jake are both in sight
-    if (!page) { this.mode = 'explain'; ui.term.load([`${this.number}.${this.i + 1}  ${level.name.toUpperCase()}`, '-'.repeat(41)], [...level.show.split('\n'), '']); }
+    if (!page) { this.mode = 'explain'; ui.term.load([`${this.number}.${this.i + 1}  ${level.name.toUpperCase()}`, '-'.repeat(41)], ['* EXAMPLE FOR THIS LESSON', ...level.show.split('\n'), '']); }
     ui.say(level.explain[page], page < level.explain.length - 1 ? { Next: () => this.explain(page + 1) } : { 'Try it': () => this.practice(), Again: () => this.explain() });
   }
   practice() {

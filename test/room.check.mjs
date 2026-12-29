@@ -24,7 +24,7 @@ async function play(name, options, walk, part) {
   const answer = async sql => { await p.evaluate(s => { __proto.term.edit(s, s.length); }, sql); await p.keyboard.press('Enter'); await p.waitForFunction(() => /WRONG|CORRECT|stuck/.test(__proto.term.notes.join(' ')), null, { timeout: 30000 }); };
   const right = 'CREATE TABLE DEPT_LOCATIONS (Dnumber INT NOT NULL, Dlocation VARCHAR(15) NOT NULL);';
   if (part === 'learn') {
-    await p.click('text=1. Create a table'); assert.ok(await p.isHidden('#menu')); await p.waitForTimeout(1500); await shot('5-explain');
+    await p.click('text=1. Create a table'); assert.ok(await p.isHidden('#menu')); await p.waitForTimeout(1500); assert.match(await p.evaluate(() => __proto.term.log[0]), /^\* EXAMPLE/, 'the example is marked'); await p.evaluate(() => __proto.go('screen')); await p.waitForTimeout(900); await shot('5-explain'); await p.evaluate(() => __proto.lesson.explain());
     await p.click('text=Next'); await p.click('text=Next'); await p.click('text=Try it'); await p.click('text=To the screen'); await p.waitForTimeout(700); assert.equal(await is('view'), 'screen');
     await press(0, 1.1, -0.49); assert.equal(await is('view'), 'seat', 'pressing the screen again leans back'); await press(0, 1.1, -0.49); assert.equal(await is('view'), 'screen', 'pressing the screen focuses it');
     await p.keyboard.type('create table x'); await p.keyboard.press('Enter'); await p.keyboard.type('(a int);'); await p.keyboard.press('Enter');

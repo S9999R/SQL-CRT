@@ -3,7 +3,7 @@ import assert from 'assert/strict'; import { PGlite } from '../prototype/vendor/
 const g = new Grader(new PGlite()), levels = CHAPTERS.flatMap(c => c.levels).filter(l => l.show), L = (n, kind, i = 0) => levels[n - 1][kind][i];
 const ok = async (t, sql) => { const r = await g.check(t, sql); assert.ok(r.ok, `${sql}\n  refused: ${r.why}`); }, no = async (t, sql, why) => { const r = await g.check(t, sql); assert.ok(!r.ok, 'accepted: ' + sql); assert.match(r.why, why); };
 for (const l of levels) {
-  assert.ok(l.show.split('\n').length <= 12 && l.show.split('\n').every(x => x.length <= COLS), 'example fits the screen: ' + l.name);
+  assert.ok(l.show.split('\n').length <= 10 && l.show.split('\n').every(x => x.length <= COLS), 'example fits the screen: ' + l.name);
   for (const t of [...l.practice, ...l.test]) { await ok(t, t.answer + ';'); await no(t, 'SELECT 1;', /./); assert.ok(wrap(t.ask).length + wrap(t.tables || '').length <= 8, 'question fits: ' + t.ask); }
 }
 // other correct ways of writing it
