@@ -40,7 +40,7 @@ export class Sound {
       const s = keySample(c.sampleRate, { up, size, seed }), b = c.createBuffer(1, s.length, c.sampleRate); b.copyToChannel(s, 0); return b;
     });
     // Backrooms-style light hum: a mains buzz with two slightly different pitches, so it slowly beats
-    this.hum = c.createGain(); this.humLevel = c.createGain(); this.humLevel.gain.value = this.phone ? 1 : 0.5; this.hum.connect(this.humLevel).connect(this.out); this.hum.gain.setValueAtTime(0, c.currentTime); this.hum.gain.linearRampToValueAtTime(1, c.currentTime + 2);
+    this.hum = c.createGain(); this.humLevel = c.createGain(); this.humLevel.gain.value = this.phone ? 1 : 0.315; this.hum.connect(this.humLevel).connect(this.out); this.hum.gain.setValueAtTime(0, c.currentTime); this.hum.gain.linearRampToValueAtTime(1, c.currentTime + 2);
     const add = (node, level, ...via) => { const g = c.createGain(); g.gain.value = level; [node, ...via, g, this.hum].reduce((x, y) => (x.connect(y), y)); node.start(); return g; };
     const osc = (type, f) => { const o = c.createOscillator(); o.type = type; o.frequency.value = f; return o; };
     const filter = (type, f, q = 0.7) => { const n = c.createBiquadFilter(); n.type = type; n.frequency.value = f; n.Q.value = q; return n; };
