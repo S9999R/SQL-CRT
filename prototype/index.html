@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <title>SQL-CRT room prototype</title>
-<meta name="claude:search" content="Look-and-feel prototype for SQL-CRT, a first-person game that teaches SQL. A dark closed room in chunky, pixelated early-2000s console 3D with a beige CRT computer, keyboard, mouse and a faceless man in a shirt and tie. You walk in from a yellow hallway, Jake tells you to sit, and a menu of chapters and sub-levels opens. Click the screen to type on it, or click Jake for an explanation or a hint.">
+<meta name="claude:search" content="Look-and-feel prototype for SQL-CRT, a first-person game that teaches SQL. A dark closed room in chunky, pixelated early-2000s console 3D with a beige CRT computer, keyboard, mouse and a faceless man in a shirt and tie. You walk in from a yellow hallway, Jake tells you to sit, and a menu of chapters and sub-levels opens. Each sub-level is explained, then practised on a real SQL engine; finishing a chapter unlocks its test, where Jake gives a shock for every mistake and the third is fatal. Click the screen to type on it, or click Jake for an explanation or a hint.">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <style>
 @font-face{font-family:VT323;src:url(vendor/vt323.woff2) format("woff2")}
@@ -46,6 +46,12 @@ dialog::backdrop{background:#000b}
 dialog h2{margin:0 0 8px;font:inherit;font-size:30px;color:#8dffae}
 dialog p{margin:0 0 16px}
 dialog button{width:100%}
+#dead{width:min(520px,calc(100% - 32px));border:0;background:none;text-align:center}
+#dead::backdrop{background:#000}
+#dead h2{font-size:72px;line-height:1;color:#c8452f}
+#dead div{display:flex;flex-wrap:wrap;gap:10px;justify-content:center}
+#dead button{width:auto}
+#menu li button:disabled{color:#8b8468;cursor:default;background:none}
 #load{position:fixed;inset:0;display:grid;place-content:center;background:#070806;font-size:28px;text-align:center}
 @media(max-width:640px){#menu{left:12px;top:auto;bottom:12px;transform:none;max-height:62%}#say{font-size:23px;bottom:46px}#menu:not([hidden])~#say{left:12px;right:12px;width:auto;top:70px;bottom:auto}#hint{font-size:19px}#title{font-size:56px}}
 </style>
@@ -56,6 +62,7 @@ dialog button{width:100%}
 <h1 id="title" hidden>SQL-CRT</h1>
 <button id="enter" hidden>Open the door</button>
 <dialog id="computer" aria-labelledby="best"><form method="dialog"><h2 id="best">Best on a computer</h2><p>You type a lot in this game. For the best experience, open it on a computer with a keyboard.</p><button>Play on phone anyway</button></form></dialog>
+<dialog id="dead" aria-labelledby="died"><h2 id="died">You died</h2><p>Three mistakes. Your sub-levels are still done.</p><div><button id="again">Take the test again</button><button id="giveup">Back to the levels</button></div></dialog>
 <nav hidden><button id="levels">Levels</button><button id="mute">Sound: on</button></nav>
 <section id="menu" aria-label="Levels" hidden><h1>Where do you want to start?</h1></section>
 <section id="say" aria-label="Jake" hidden><h2>Jake</h2><p aria-live="polite"></p><div></div></section>

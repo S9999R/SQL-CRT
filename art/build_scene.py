@@ -15,8 +15,8 @@ ap.add_argument('--samples', type=int, default=256)
 ap.add_argument('--scale', type=float, default=1.0, help='texture size multiplier')
 ap.add_argument('--only', default='', help='comma list of groups to bake; the model is always exported')
 ap.add_argument('--preview', help='render a Cycles still instead of baking')
-ap.add_argument('--look', choices=('office', 'cowboy'), default='office', help="Jake's clothes")
-ap.add_argument('--mask', choices=('pale', 'dark'), default='pale', help='mask colour for the cowboy look')
+ap.add_argument('--look', choices=('office', 'cowboy'), default='cowboy', help="Jake's clothes")
+ap.add_argument('--mask', choices=('dark', 'pale'), default='dark', help='mask colour for the cowboy look')
 ap.add_argument('--portrait', help='folder for design pictures of Jake (front, side, back, mask, room) instead of baking')
 A = ap.parse_args()
 OUT = os.path.abspath(A.out)
@@ -87,7 +87,7 @@ M = dict(
     tee=mat('tee', (.23, .23, .235), dirt=.25, scale=6, bump=.7, bumpscale=12, stretch=(1.6, 1.6, .7)),
     jacket=mat('jacket', (.030, .029, .030), rough=.48, dirt=.45, scale=12, bump=.5, bumpscale=10, stretch=(1.5, 1.5, .8)),
     pants=mat('pants', (.020, .020, .024), dirt=.3, bump=.7, bumpscale=9, stretch=(2, 2, .6)), felt=mat('felt', (.022, .021, .021), rough=.95, dirt=.4, scale=14),
-    mask=mat('mask', (.50, .47, .40) if A.mask == 'pale' else (.075, .075, .08), rough=.6, dirt=.45, scale=13), void=mat('void', (.001, .001, .001), rough=1),
+    mask=mat('mask', (.50, .47, .40) if A.mask == 'pale' else (.17, .17, .175), rough=.6, dirt=.45, scale=13), void=mat('void', (.001, .001, .001), rough=1),
     skin=mat('skin', (.56, .37, .27), dirt=.10, scale=9), hair=mat('hair', (.050, .034, .024), dirt=.6, scale=16, stretch=(3, 3, .5)),
 )
 
@@ -404,15 +404,22 @@ add(loft([[(a, y + b, z) for a, b in rrect(w, .009, .003, 1)] for z, w, y in ((1
 
 # the cowboy look: black jacket over a grey t-shirt, black trousers, black hat, and a mask with two eye holes and no mouth
 def cowboy():
-    gone = ('pelvis', 'hair', 'lock', 'collar', 'band', 'knot', 'tie')
+    gone = ('pelvis', 'leg', 'shoe', 'hair', 'lock', 'collar', 'band', 'knot', 'tie')
     for o, w in man[:]:
         n = o.name.split('.')[0]
         if n in gone: man.remove((o, w)); groups[G].remove(o); bpy.data.objects.remove(o); continue
-        new = dict(shirt='tee', sleeve='jacket', cuff='jacket', leg='pants', belt='black', shoe='black').get(n)
+        new = dict(shirt='tee', sleeve='jacket', cuff='jacket', belt='black').get(n)
         if new: o.data.materials[0] = M[new]
         if n in ('sleeve', 'cuff'):
             for v, d in [(v, v.normal.copy()) for v in o.data.vertices]: v.co += d * .006
-    add(loft([ell((0, .012, z), a, b, 20, 2.3) for z, a, b in ((.70, .012, .050), (.75, .034, .074), (.80, .072, .090), (.85, .122, .101), (.90, .157, .110), (.96, .166, .114), (1.03, .163, .111))], 'pelvis', 'pants', G, smooth=80), fix('hips'))
+    # legs that part at 0.46 of his height, boot-cut over pointed boots with a heel
+    add(loft([ell((0, .010, z), a, b, 16, 2.3) for z, a, b in ((.815, .010, .030), (.84, .040, .052), (.875, .090, .070), (.915, .140, .086), (.955, .164, .106), (1.03, .163, .111))], 'pelvis', 'pants', G, smooth=80), fix('hips'))
+    for sx in (-1, 1):
+        leg = [((.080, .010, .99), .080), ((.084, .010, .93), .092), ((.088, .009, .86), .089), ((.095, .006, .78), .083), ((.101, .001, .62), .073), ((.104, -.003, .50), .066), ((.108, .008, .32), .061), ((.112, .016, .14), .061), ((.112, .012, .035), .070)]
+        add(tube([(sx * q[0], q[1], q[2]) for q, _ in leg], [k for _, k in leg], 'leg', 'pants', G, 10, 1.10), fix('hips'))
+        toe = lambda a, b, d: a * (1 - .62 * max(0, -b / (d / 2)) ** 2.2)
+        add(loft([[(sx * .114 + toe(a, b, d), -.050 + o + b, z + lift * max(0, -b / (d / 2)) ** 2) for a, b in rrect(w, d, .034, 2)] for w, d, o, z, lift in ((.088, .285, 0, .020, .004), (.094, .300, 0, .032, .004), (.084, .225, .030, .056, -.004), (.070, .110, .062, .088, 0))], 'boot', 'black', G), fix('hips'))
+        add(box('heel', (sx * .114, .058, .012), (.070, .066, .024), 'black', G, .003), fix('hips'))
     def body(th, z, off):                            # th: 0 = front, +90 = his left
         for (z0, a0, b0, y0), (z1, a1, b1, y1) in zip(torso, torso[1:]):
             if z <= z1: break
@@ -427,20 +434,20 @@ def cowboy():
     def strip(z, a0, a1, hi, lo, n):                 # closed ring: out along the surface, back underneath
         A_ = [math.radians(lerp(a0, a1, i / n)) for i in range(n + 1)]
         return [body(a, z, hi) for a in A_] + [body(a, z, lo) for a in reversed(A_)]
-    add(loft([strip(z, g, 360 - g, off, off - .012, 36) for z, off, g in J], 'jacket', 'jacket', G), w_torso)
+    add(loft([strip(z, g, 360 - g, off, off - .012, 18) for z, off, g in J], 'jacket', 'jacket', G), w_torso)
     for sx in (-1, 1):
         L = [(1.19, 1), (1.25, 6), (1.32, 13), (1.39, 21), (1.425, 25), (1.432, 14), (1.47, 13)]
-        add(loft([strip(z, sx * (at(z, 2) - 1), sx * (at(z, 2) + w), at(z, 1) + .010, at(z, 1) - .002, 5) for z, w in L], 'lapel', 'jacket', G, smooth=30), w_torso)
+        add(loft([strip(z, sx * (at(z, 2) - 1), sx * (at(z, 2) + w), at(z, 1) + .010, at(z, 1) - .002, 3) for z, w in L], 'lapel', 'jacket', G, smooth=30), w_torso)
         add(tube([body(math.radians(sx * at(z, 2)), z, at(z, 1) - .003) for z in (.885, .95, 1.03, 1.11, 1.19)], .0028, 'zip', 'steel', G, 6), w_torso)
         add(loft([strip(z, sx * a, sx * (a + 7), at(z, 1) + .004, at(z, 1) - .004, 3) for z, a in ((.945, 50), (1.00, 44), (1.05, 39))], 'pocket', 'jacket', G, smooth=20), w_torso)
         rings = []
-        for th, r, z in ((30, .128, 1.452), (46, .132, 1.468), (70, .124, 1.494), (100, .112, 1.516), (140, .102, 1.530), (180, .099, 1.534)):
+        for th, r, z in ((30, .128, 1.452), (46, .132, 1.468), (70, .128, 1.486), (100, .124, 1.496), (140, .120, 1.500), (180, .118, 1.500)):
             t = math.radians(th); q = lambda r, z: (sx * math.sin(t) * r, .014 - math.cos(t) * r, z)
             rings.append([q(.080, 1.556), q(.090, 1.560), q(r + .008, z), q(r - .004, z - .005)])
         add(loft(rings, 'collarJ', 'jacket', G, smooth=30), fix('chest'))
     add(loft([ell((0, y, z), a, b, 20, 2.1) for z, a, b, y in ((1.500, .092, .080, .012), (1.522, .080, .074, .012), (1.530, .070, .067, .012), (1.526, .060, .058, .012))], 'neckline', 'tee', G, (False, False)), fix('chest'))
     # hair that shows below the hat
-    N = 40; rings = []
+    N = 28; rings = []
     for t, off in ((0, .003), (.03, .010), (.25, .015), (.6, .015), (1, .010)):
         rings.append([skull(2 * math.pi * i / N, lerp(hairline(2 * math.pi * i / N), 1.768, t), off + (.003 if i % 2 else -.003) * (1 - t)) + Vector((0, 0, (-.012 if i % 2 else .004) * (1 - t) * (t < .1) * (1 + math.sin(i * 2.3) * .5))) for i in range(N)])
     add(loft(rings, 'hair', 'hair', G, (False, True), smooth=40), fix('head'))
@@ -456,9 +463,9 @@ def cowboy():
             z = lerp(z0, z1, i / nz); W = wide * (.62 + .38 * ss(z0, z0 + .055, z)); ang = [lerp(-W, W, k / na) for k in range(na + 1)]
             rings.append([face(a, z, hi) for a in ang] + [face(a, z, lo) for a in reversed(ang)])
         return add(loft(rings, name, material, G, smooth=60), fix('head'))
-    m = shell('mask', 'mask', .017, .011, 1.574, 1.746, 78, 34, 44)
+    m = shell('mask', 'mask', .017, .011, 1.574, 1.746, 78, 16, 20)
     for sx in (-1, 1):
-        a, z = eye(sx); c = face(a, z, .012); bm = bmesh.new(); bmesh.ops.create_uvsphere(bm, u_segments=20, v_segments=12, radius=1)
+        a, z = eye(sx); c = face(a, z, .012); bm = bmesh.new(); bmesh.ops.create_uvsphere(bm, u_segments=10, v_segments=8, radius=1)
         for v in bm.verts: v.co = Vector((v.co.x * .0205, v.co.y * .030, v.co.z * .0140))
         bm.transform(Matrix.Translation(c) @ Matrix.Rotation(math.radians(a * .8), 4, 'Z') @ Matrix.Rotation(math.radians(sx * -8), 4, 'Y'))
         cut = finish(bm, 'cut', 'void', 'cutters'); md = m.modifiers.new('eye', 'BOOLEAN'); md.object = cut; md.operation = 'DIFFERENCE'; md.solver = 'EXACT'
@@ -468,7 +475,7 @@ def cowboy():
         add(loft([[skull(math.radians(sx * a), z, o) for a, o in ((3, .0055), (14, .006), (26, .006), (38, .006), (50, .0055), (50, .001), (3, .001))] for z in (1.664, 1.680, 1.694, 1.708, 1.726)], 'eyes', 'void', G), fix('head'))
     add(loft([[skull(math.radians(a), z, o) for z, o in ((1.690, .016), (1.704, .016), (1.704, .0225), (1.690, .0225))] for a in range(72, 289, 12)], 'strap', 'black', G, smooth=60), fix('head'))
     # hat: pinched crown and a brim that rises at the sides and dips in front
-    H0 = Matrix.Translation((0, .004, 1.762)) @ Matrix.Rotation(math.radians(5), 4, 'X'); N = 48
+    H0 = Matrix.Translation((0, .004, 1.762)) @ Matrix.Rotation(math.radians(5), 4, 'X') @ Matrix.Rotation(math.radians(-4), 4, 'Y'); N = 24
     def hat(name, rows, material='felt', **k): return add(loft([[H0 @ Vector(f(2 * math.pi * i / N)) for i in range(N)] for f in rows], name, material, G, **k), fix('head'))
     def crown(t, k=1, grow=0):
         def f(th):
@@ -569,12 +576,14 @@ if A.portrait:
 
 # ---------------------------------------------------------------- bake one texture per light
 bk = scene.render.bake; bk.use_pass_glossy = False; bk.use_pass_transmission = False; bk.use_pass_emit = True; bk.margin = 6
+fill = light('fill', 'POINT', (.45, -.10, 1.25), 1.6, (1, .80, .55), shadow_soft_size=.25)      # light bouncing off the desk: his hat would hide the eye holes without it
 for pas, on, off, amb in (('lamp', lamp, crt, .012), ('crt', crt, lamp, 0)):
     for x in on: x.hide_render = False
     for x in off: x.hide_render = True
     bg.inputs[1].default_value = amb
     for g, (o, size) in joined.items():
         if A.only and g not in A.only.split(','): continue
+        fill.hide_render = not (g == 'man' and pas == 'lamp' and A.look == 'cowboy')
         img = bpy.data.images.new(f'{g}_{pas}', size, size)
         for s in o.material_slots:
             nt = s.material.node_tree; nd = nt.nodes.get('BAKE') or nt.nodes.new('ShaderNodeTexImage'); nd.name = 'BAKE'; nd.image = img; nt.nodes.active = nd

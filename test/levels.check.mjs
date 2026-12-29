@@ -1,0 +1,28 @@
+// Checks every task with the real SQL engine: right answers pass, wrong ones do not. Run: node test/levels.check.mjs
+import assert from 'assert/strict'; import { PGlite } from '../prototype/vendor/pglite/index.js'; import { Grader } from '../prototype/grader.js'; import { CHAPTERS } from '../prototype/levels.js'; import { COLS, wrap } from '../prototype/terminal.js';
+const g = new Grader(new PGlite()), levels = CHAPTERS.flatMap(c => c.levels).filter(l => l.show), L = (n, kind, i = 0) => levels[n - 1][kind][i];
+const ok = async (t, sql) => { const r = await g.check(t, sql); assert.ok(r.ok, `${sql}\n  refused: ${r.why}`); }, no = async (t, sql, why) => { const r = await g.check(t, sql); assert.ok(!r.ok, 'accepted: ' + sql); assert.match(r.why, why); };
+for (const l of levels) {
+  assert.ok(l.show.split('\n').length <= 12 && l.show.split('\n').every(x => x.length <= COLS), 'example fits the screen: ' + l.name);
+  for (const t of [...l.practice, ...l.test]) { await ok(t, t.answer + ';'); await no(t, 'SELECT 1;', /./); assert.ok(wrap(t.ask).length + wrap(t.tables || '').length <= 8, 'question fits: ' + t.ask); }
+}
+// other correct ways of writing it
+await ok(L(1, 'practice'), 'create table dept_locations (dlocation character varying(15) not null, dnumber integer not null);');
+await ok(L(2, 'practice'), 'CREATE TABLE DEPARTMENT (Dname VARCHAR(15) NOT NULL, Dnumber INT NOT NULL, CHECK (0 < Dnumber), PRIMARY KEY (Dnumber), UNIQUE (Dname));');
+await ok(L(3, 'practice'), 'CREATE TABLE PROJECT (Pnumber INT, Dnum INT NOT NULL, PRIMARY KEY (Pnumber), FOREIGN KEY (Dnum) REFERENCES DEPARTMENT(Dnumber) ON UPDATE CASCADE);');
+await ok(L(5, 'practice'), 'SELECT D.Dname, P.Pname FROM PROJECT P JOIN DEPARTMENT D ON D.Dnumber = P.Dnum;');
+await ok(L(6, 'practice'), 'SELECT Dno FROM EMPLOYEE GROUP BY Dno;');
+await ok(L(7, 'test'), "SELECT Lname, Salary FROM EMPLOYEE WHERE Salary >= 25000 AND Salary <= 40000 AND Lname LIKE '%a%' ORDER BY 2 DESC, 1;");
+await ok(L(8, 'test'), "BEGIN; UPDATE EMPLOYEE SET Salary = Salary + Salary * 0.1 WHERE Dno = 5; COMMIT;");
+// mistakes, and what the player is told
+await no(L(1, 'practice'), 'CREATE TABLE DEPT_LOCATIONS (Dnumber INT, Dlocation VARCHAR(15) NOT NULL);', /Dnumber can still be empty/);
+await no(L(1, 'practice'), 'CREATE TABLE DEPT_LOCATIONS (Dnumber INT NOT NULL, Dlocation VARCHAR(20) NOT NULL);', /wrong type/);
+await no(L(2, 'test'), 'CREATE TABLE WORKS_ON (Essn CHAR(9), Pno INT PRIMARY KEY, Hours INT DEFAULT 0 CHECK (Hours >= 0));', /Essn can still be empty/);
+await no(L(3, 'test'), 'CREATE TABLE DEPENDENT (Essn CHAR(9) REFERENCES EMPLOYEE(Ssn), Dependent_name VARCHAR(15), PRIMARY KEY (Essn, Dependent_name));', /Deleting an employee is refused/);
+await no(L(4, 'practice'), 'SELECT Fname, Lname FROM EMPLOYEE WHERE Salary >= 30000;', /too many/);
+await no(L(4, 'practice'), 'SELECT Fname Lname FROM EMPLOYEE WHERE Salary > 30000;', /2 columns/);
+await no(L(4, 'practice'), 'SELEC Fname;', /syntax error/);
+await no(L(6, 'practice'), 'SELECT Dno FROM EMPLOYEE;', /too many/);
+await no(L(7, 'practice'), "SELECT Fname, Lname FROM EMPLOYEE WHERE Address LIKE '%Houston%' ORDER BY Fname;", /wrong order/);
+await no(L(8, 'practice', 2), 'DELETE FROM DEPENDENT;', /not what I asked/); await ok(L(8, 'practice', 2), L(8, 'practice', 2).answer);     // and the lost rows are back
+console.log('levels check passed'); process.exit();

@@ -1,12 +1,13 @@
-// Plays the room prototype in a real browser: walk in, pick a level, type, ask Jake. Run: node test/room.check.mjs [screenshot-folder]
+// Plays the game in a real browser: walk in, learn, practise, die in the test, pass the test.
+// Run: node test/room.check.mjs [screenshot-folder] [learn,die,pass,phone]
 import assert from 'assert/strict'; import http from 'http'; import fs from 'fs'; import path from 'path'; import { execSync } from 'child_process'; import { createRequire } from 'module';
 let playwright; try { playwright = createRequire(import.meta.url)('playwright'); } catch { playwright = createRequire(execSync('npm root -g').toString().trim() + '/')('playwright'); }
-const root = path.join(import.meta.dirname, '../prototype'), out = process.argv[2], TYPE = { html: 'text/html', js: 'text/javascript', png: 'image/png', glb: 'model/gltf-binary', woff2: 'font/woff2' };
+const root = path.join(import.meta.dirname, '../prototype'), out = process.argv[2], TYPE = { html: 'text/html', js: 'text/javascript', png: 'image/png', glb: 'model/gltf-binary', woff2: 'font/woff2', wasm: 'application/wasm' };
 const server = http.createServer((q, r) => fs.readFile(path.join(root, q.url === '/' ? 'index.html' : path.normalize(q.url.split('?')[0])), (e, d) => { r.writeHead(e ? 404 : 200, { 'content-type': TYPE[q.url.split('.').pop()] || 'text/html' }); r.end(d); })).listen(0);
 const browser = await playwright.chromium.launch({ args: ['--use-angle=swiftshader', '--enable-unsafe-swiftshader'] }), errors = [];
-async function play(name, options, walk) {
-  const p = await browser.newPage(options); p.on('pageerror', e => errors.push(name + ': ' + e.message)); p.on('console', m => m.type() === 'error' && errors.push(name + ': ' + m.text()));
-  const shot = async n => { if (out) await p.screenshot({ path: `${out}/${name}-${n}.png` }); }, is = k => p.evaluate(k => __proto[k], k), line = () => p.evaluate(() => __proto.term.line), said = () => p.textContent('#say p');
+async function play(name, options, walk, part) {
+  const p = await browser.newPage(options); p.setDefaultTimeout(20000); p.on('pageerror', e => errors.push(name + ': ' + e.message)); p.on('console', m => m.type() === 'error' && errors.push(name + ': ' + m.text()));
+  const shot = async n => { if (out) await p.screenshot({ path: `${out}/${name}-${n}.png` }); }, is = k => p.evaluate(k => __proto[k], k), said = () => p.textContent('#say p');
   await p.goto(`http://127.0.0.1:${server.address().port}/`); await p.waitForFunction('window.__proto?.ready'); await p.waitForTimeout(300); await shot('1-hall');
   assert.equal(await p.isVisible('#computer'), !!options.hasTouch, 'only phones get the computer notice');
   if (options.hasTouch) { await shot('0-notice'); await p.tap('text=Play on phone anyway'); assert.ok(await p.isHidden('#computer')); }
@@ -16,16 +17,37 @@ async function play(name, options, walk) {
   await p.click('summary:has-text("Chapter 7")'); await p.click('summary:has-text("Chapter 6")');
   assert.equal(await p.locator('details[open]').count(), 1, 'opening a chapter closes the other one'); await shot('4-open');
   await p.click('summary:has-text("Chapter 6")'); assert.equal(await p.locator('details[open]').count(), 0, 'clicking the arrow again closes it');
-  await p.click('summary:has-text("Chapter 6")'); await p.click('text=1. Create a table'); assert.ok(await p.isHidden('#menu')); await p.waitForTimeout(1500); await shot('5-explain');
-  await p.click('text=Next'); await p.click('text=Next'); await p.click('text=Got it'); assert.ok(await p.isHidden('#say'));
-  const { width: W, height: H } = p.viewportSize(), at = async (x, y, z) => p.evaluate(v => __proto.where(...v), [x, y, z]), press = async (...v) => { const [x, y] = await at(...v); await p.mouse.click(x * W, y * H); await p.waitForTimeout(500); };
-  await press(0, 1.1, -0.49); assert.equal(await is('view'), 'screen', 'pressing the screen focuses it');
-  await p.keyboard.type('select 1;'); assert.equal(await line(), 'select 1;'); await shot('6-screen');
-  await press(0, 1.1, -0.49); assert.equal(await is('view'), 'seat', 'pressing it again leans back');
-  await press(0.86, 1.3, -1.0); assert.equal(await is('view'), 'jake'); await p.click('text=Hint'); await p.waitForTimeout(900); assert.match(await said(), /^Put a comma/); await shot('7-hint');
-  await press(0.86, 1.4, -1.0); assert.equal(await is('view'), 'seat', 'pressing Jake again turns away');
-  await p.keyboard.type('x'); assert.equal(await is('view'), 'screen', 'typing leans in'); await p.keyboard.press('Escape'); assert.equal(await is('view'), 'seat');
+  await p.click('summary:has-text("Chapter 6")'); assert.ok(await p.isDisabled('details[open] button:has-text("Test")'), 'the test is locked at first');
+  const { width: W, height: H } = p.viewportSize(), press = async (...v) => { const [x, y] = await p.evaluate(v => __proto.where(...v), v); await p.mouse.click(x * W, y * H); await p.waitForTimeout(500); };
+  const view = v => p.waitForFunction(v => __proto.view === v && !__proto.lesson.busy, v, { timeout: 20000 }), log = () => p.evaluate(() => __proto.term.log.join('\n'));
+  const answer = async sql => { await p.evaluate(s => { __proto.term.line = s; }, sql); await p.keyboard.press('Enter'); await p.waitForFunction(() => /WRONG|CORRECT|stuck/.test(__proto.term.log.join()), null, { timeout: 30000 }); };
+  const right = 'CREATE TABLE DEPT_LOCATIONS (Dnumber INT NOT NULL, Dlocation VARCHAR(15) NOT NULL);';
+  if (part === 'learn') {
+    await p.click('text=1. Create a table'); assert.ok(await p.isHidden('#menu')); await p.waitForTimeout(1500); await shot('5-explain');
+    await p.click('text=Next'); await p.click('text=Next'); await p.click('text=Try it'); await p.click('text=To the screen'); await p.waitForTimeout(700); assert.equal(await is('view'), 'screen');
+    await press(0, 1.1, -0.49); assert.equal(await is('view'), 'seat', 'pressing the screen again leans back'); await press(0, 1.1, -0.49); assert.equal(await is('view'), 'screen', 'pressing the screen focuses it');
+    await p.keyboard.type('create table x'); await p.keyboard.press('Enter'); await p.keyboard.type('(a int);'); await p.keyboard.press('Enter');
+    await p.waitForFunction(() => /WRONG/.test(__proto.term.log.join()), null, { timeout: 30000 }); assert.match(await log(), /no table called/); assert.equal(await is('view'), 'screen', 'no shock in practice'); await shot('6-wrong');
+    await p.keyboard.press('Escape'); assert.equal(await is('view'), 'seat'); await press(0.86, 1.3, -1.0); assert.equal(await is('view'), 'jake'); await p.click('text=Hint'); await p.waitForTimeout(900); assert.match(await said(), /^Put a comma/); await shot('7-hint');
+    await p.click('text=To the screen'); await p.evaluate(() => { __proto.term.log = []; }); await answer(right); assert.match(await log(), /CORRECT/); await view('seat'); await p.waitForTimeout(800); assert.match(await said(), /Next: Keys and rules/); await shot('8-next');
+    await p.click('#say >> text=Levels'); assert.match(await p.textContent('button:has-text("1. Create a table")'), /Done/); await p.reload(); await p.waitForFunction('window.__proto?.ready'); assert.deepEqual(await p.evaluate(() => __proto.lesson.saved.done), { 'Chapter 6': [0] }, 'progress is saved');
+  } else {
+    await p.click('details[open] button:has-text("2. Keys")'); await p.evaluate(() => { const { lesson } = __proto; lesson.saved.done['Chapter 6'] = [0, 2, 3, 4, 5, 6, 7]; lesson.i = 1; lesson.finish(); });
+    await p.waitForTimeout(1200); assert.match(await said(), /Now I test you/); await p.click('#say >> text=Take the test'); await p.waitForTimeout(1000); await shot('9-pocket'); await p.waitForSelector('#say:not([hidden]) >> text=Next', { timeout: 20000 }); await p.waitForTimeout(1800); await shot('9-device');
+    await p.click('text=Next'); await p.click('text=Start the test'); const tasks = await p.evaluate(() => __proto.lesson.questions.map(t => t.answer + ';'));
+    const miss = async n => { await answer('SELECT 1;'); await p.waitForFunction(() => __proto.jake.pressed > 0 && __proto.lesson.strikes && __proto.view === 'jake', null, { timeout: 20000 }); if (n === 1) { await p.waitForTimeout(230); await shot('10-shock'); } };
+    for (const n of part === 'die' ? [1, 2] : [1]) { await miss(n); await p.click('text=To the screen', { timeout: 20000 }); assert.equal(await p.evaluate(() => __proto.lesson.strikes), n); await p.evaluate(() => { __proto.term.log = []; }); }
+    if (part === 'die') {
+      await p.waitForTimeout(600); await shot('11-screen'); await miss(3); await p.waitForSelector('#dead[open]', { timeout: 20000 }); await p.waitForTimeout(300); await shot('12-dead');
+      await p.click('text=Take the test again'); assert.deepEqual(await p.evaluate(() => [__proto.lesson.strikes, __proto.lesson.q, __proto.view]), [0, 0, 'screen']);
+    } else {
+      for (let i = 0; i < tasks.length; i++) { await p.waitForFunction(i => __proto.lesson.q === i && !__proto.lesson.busy, i, { timeout: 20000 }); await answer(tasks[i]); }
+      await p.waitForFunction(() => /You lived/.test(document.querySelector('#say p').textContent), null, { timeout: 20000 }); await shot('13-passed'); await p.click('#say >> text=Levels'); assert.match(await p.textContent('details:has-text("Chapter 6") li:last-child button'), /Passed/);
+    }
+  }
   await p.close();
 }
-try { await play('desktop', { viewport: { width: 1280, height: 720 }, reducedMotion: 'no-preference' }, true); await play('phone', { viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true, reducedMotion: 'reduce' }, false); assert.deepEqual(errors, []); console.log('room check passed'); }
+const desktop = { viewport: { width: 1280, height: 720 }, reducedMotion: 'no-preference' }, phone = { viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true, reducedMotion: 'reduce' };
+const parts = { learn: ['desktop', desktop, true, 'learn'], die: ['desktop', desktop, false, 'die'], pass: ['phone', phone, false, 'pass'], phone: ['phone', phone, false, 'learn'] };
+try { for (const k of (process.argv[3] || 'learn,die,pass,phone').split(',')) await play(...parts[k]); assert.deepEqual(errors, []); console.log('room check passed'); }
 finally { await browser.close(); server.close(); }

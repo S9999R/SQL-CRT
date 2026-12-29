@@ -1,7 +1,13 @@
 # Room prototype
 
-The start of the SQL-CRT game: you walk in, Jake tells you to sit, and you pick a chapter and sub-level.
-Chapter 6 has its examples, explanations and hints (`levels.js`). No SQL is checked yet.
+The SQL-CRT game so far. You walk in, Jake tells you to sit, and you pick a chapter. Chapter 6 is playable:
+each sub-level is explained and then practised, and finishing all of them unlocks the chapter test.
+In the test every wrong command is a shock and the third one kills you. The other chapters are listed only.
+
+- `levels.js`: the lessons, tasks and answers
+- `lesson.js`: the flow (explain, practise, test, shock, death) and saved progress (in the browser)
+- `grader.js`: runs the player's SQL in PostgreSQL and compares results, not text
+- `main.js`, `man.js`, `terminal.js`, `sound.js`: room, Jake, screen, sounds
 
 Serve this folder over HTTP and open it (opening the file directly will not load the model):
 
@@ -12,9 +18,9 @@ Serve this folder over HTTP and open it (opening the file directly will not load
     pip install bpy==5.3.1
     python art/build_scene.py --out prototype/assets --samples 32
 
-Check it in a browser (needs Playwright): `node test/room.check.mjs [screenshot-folder]`
+Checks: `node test/levels.check.mjs` (every task and answer) and `node test/room.check.mjs [screenshot-folder]` (plays the game in a browser, needs Playwright)
 
 Add `--only man,computer` to re-bake just those textures, or `--preview shot.png` for a quick still.
-Jake has two looks: `--look office` (the default, used in the game) and `--look cowboy` (a design, not in the game yet; `--mask pale|dark`).
+Jake has two looks: `--look cowboy` (the default, used in the game) and `--look office` (the first design: shirt and tie).
 `--portrait FOLDER` renders design pictures of Jake instead of baking.
-`vendor/` holds three.js 0.188.0 (MIT) and the VT323 font (OFL-1.1).
+`vendor/` holds three.js 0.188.0 (MIT) , the VT323 font (OFL-1.1) and PGlite 0.6.4 (Apache-2.0 / PostgreSQL licence).

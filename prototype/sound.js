@@ -81,5 +81,18 @@ export class Sound {
     if (!this.ctx) return; this.hum.gain.setTargetAtTime(0.35 + 0.65 * level, this.ctx.currentTime, 0.008);
     this.hit(3600, 0.018 + Math.random() * 0.03, 0.10 + Math.random() * 0.12, 0, 'bandpass');
   }
+  tone(type, freq, seconds, level, delay = 0) {
+    if (!this.ctx || this.muted) return; const c = this.ctx, t = c.currentTime + delay, o = this.osc(type, freq), g = c.createGain();
+    g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(level, t + 0.008); g.gain.setValueAtTime(level, t + seconds * 0.7); g.gain.linearRampToValueAtTime(0, t + seconds);
+    o.connect(g); g.connect(this.out); g.connect(this.room); o.start(t); o.stop(t + seconds);
+  }
+  right() { this.tone('square', 660, 0.09, 0.06); this.tone('square', 990, 0.16, 0.06, 0.1); }
+  wrong() { this.tone('square', 148, 0.28, 0.09); }
+  pull() { this.hit(900, 0.25, 0.25, 0.1, 'bandpass'); this.hit(2200, 0.03, 0.4, 1.0, 'bandpass'); }                // cloth, then a switch
+  zap(seconds) {                                    // the button, then mains current: a harsh buzz torn up by crackle
+    this.hit(2600, 0.02, 0.6, 0, 'bandpass'); this.tone('sawtooth', 100, seconds, 0.20); this.tone('square', 203, seconds, 0.07);
+    for (let t = 0; t < seconds * 0.9; t += 0.02 + Math.random() * 0.05) this.hit(2200 + Math.random() * 3000, 0.02 + Math.random() * 0.03, 0.25 + Math.random() * 0.35, t, 'bandpass');
+  }
+  silence(on) { if (this.ctx) { this.hum.disconnect(); if (!on) this.hum.connect(this.out); } }
   setMuted(m) { this.muted = m; if (this.ctx) this.out.gain.setTargetAtTime(m ? 0 : 0.9, this.ctx.currentTime, 0.02); }
 }

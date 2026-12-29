@@ -1,0 +1,82 @@
+// The course: Jake explains, you practise with no risk, and once every sub-level of a chapter is done he tests you.
+// In the test each wrong command is a shock, and the third one kills you.
+import { Grader } from './grader.js';
+import { wrap } from './terminal.js';
+const LIVES = 3, wait = ms => new Promise(r => setTimeout(r, ms));
+
+export class Lesson {
+  constructor(ui) {                                             // ui: term, sound, jake(), say, quiet, go, menu, zap, die, changed
+    this.ui = ui; this.mode = null; this.busy = false; this.turn = 0; this.saved = { done: {}, passed: [] };
+    try { Object.assign(this.saved, JSON.parse(localStorage.getItem('sql-crt') || '{}')); } catch { /* private window: progress lasts until the page closes */ }
+    ui.term.onRun = sql => this.run(sql);
+  }
+  save() { try { localStorage.setItem('sql-crt', JSON.stringify(this.saved)); } catch { /* as above */ } this.ui.changed(); }
+  isDone(c, i) { return !!this.saved.done[c.name]?.includes(i); }
+  canTest(c) { return c.levels.every((l, i) => l.show && this.isDone(c, i)); }
+  warm() { return this.engine ||= import('./vendor/pglite/index.js').then(async m => { const pg = new m.PGlite(); await pg.waitReady; return new Grader(pg); }).catch(e => { this.engine = null; throw e; }); }
+  get number() { return this.chapter.name.split(' ')[1]; }
+
+  // ---- a sub-level
+  open(chapter, i) { this.leave(); this.chapter = chapter; this.i = i; this.level = chapter.levels[i]; this.step = 0; this.explain(); }
+  leave() { this.turn++; this.busy = this.ui.term.busy = false; if (this.mode === 'test') this.ui.jake().hold(false); this.mode = null; }
+  explain(page = 0) {
+    const { ui, level } = this; ui.go('seat');                  // so the example and Jake are both in sight
+    if (!page) { this.mode = 'explain'; ui.term.load([`${this.number}.${this.i + 1}  ${level.name.toUpperCase()}`, '-'.repeat(41)], [...level.show.split('\n'), '']); }
+    ui.say(level.explain[page], page < level.explain.length - 1 ? { Next: () => this.explain(page + 1) } : { 'Try it': () => this.practice(), Again: () => this.explain() });
+  }
+  practice() {
+    const { ui, level } = this, first = !Object.keys(this.saved.done).length && !this.step; this.mode = 'practice'; this.show(level.practice[this.step], `${this.number}.${this.i + 1}  YOUR TURN` + (level.practice.length > 1 ? `  ${this.step + 1}/${level.practice.length}` : ''));
+    if (first) ui.say('Your turn. Type the command on the computer. End it with a semicolon, then press Enter. Mistakes are fine here.', { 'To the screen': () => ui.go('screen') }); else ui.go('screen');
+  }
+  show(task, title) { this.task = task; this.ui.term.load([title, ...wrap(task.ask), ...wrap(task.tables || ''), '-'.repeat(41)], []); }
+  finish() { const d = this.saved.done[this.chapter.name] ||= []; if (!d.includes(this.i)) d.push(this.i); this.mode = 'done'; this.save(); this.next(); }
+  next() {
+    const { ui, chapter } = this, i = [...chapter.levels.keys()].map(k => (this.i + 1 + k) % chapter.levels.length).find(k => !this.isDone(chapter, k)); ui.go('seat');
+    if (i === undefined) return ui.say(`Good. That was all of ${chapter.name}. Now I test you on it.`, { 'Take the test': () => this.test(chapter), 'Not yet': () => ui.go('seat') });
+    ui.say(`Good. Next: ${chapter.levels[i].name}.`, { Next: () => this.open(chapter, i), Levels: () => ui.menu() });
+  }
+  // when you turn to Jake
+  ask() {
+    const { ui } = this, back = () => ui.go('seat');
+    if (!this.mode) return ui.say('Pick a level first.', { Levels: () => ui.menu() }, null);
+    if (this.mode === 'test') return ui.say('No help in the test.', { 'To the screen': () => ui.go('screen') }, null);
+    if (this.mode === 'done') return this.next();
+    ui.say('What do you need?', { ...(this.mode === 'explain' ? { 'Try it': () => this.practice() } : { Hint: () => ui.say(this.level.hint, { 'To the screen': () => ui.go('screen') }, null) }), Explain: () => this.explain(), Nothing: back }, null);
+  }
+
+  // ---- the test
+  async test(chapter) {
+    this.leave(); this.chapter = chapter; this.mode = 'test'; this.busy = true; const turn = this.turn, { ui } = this;
+    ui.term.load([`CHAPTER ${this.number} TEST`, '-'.repeat(41)], []); ui.term.busy = true; ui.go('jake'); await wait(500); if (turn !== this.turn) return;
+    ui.jake().hold(true); ui.sound.pull(); await wait(1500); if (turn !== this.turn) return;
+    ui.say('See this? You are wired to it. Every time you press Enter on a wrong command, I press the button.', { Next: () => ui.say('Each mistake is a shock. The third one kills you. No hints from here.', { 'Start the test': () => this.begin() }, null) }, null);
+  }
+  begin() { this.questions = this.chapter.levels.flatMap(l => l.test); this.q = this.strikes = 0; this.question(); this.ui.go('screen'); }
+  question() { this.busy = this.ui.term.busy = false; this.show(this.questions[this.q], this.title); }
+  get title() { return `TEST ${this.q + 1}/${this.questions.length}`.padEnd(29) + `MISTAKES ${this.strikes}/${LIVES}`; }
+  async strike(turn) {
+    const { ui } = this, last = ++this.strikes === LIVES; this.busy = ui.term.busy = true; ui.term.head[0] = this.title; ui.term.dirty = true;
+    await wait(1100); if (turn !== this.turn) return; ui.go('jake'); await wait(900); if (turn !== this.turn) return;
+    ui.jake().press(); await wait(180); ui.zap(last ? 1.6 : 0.8); await wait(last ? 1500 : 1000); if (turn !== this.turn) return;
+    if (last) return ui.die();
+    this.busy = ui.term.busy = false; ui.say(this.strikes === 1 ? 'That is one. Two left.' : 'That is two. One more and you are dead.', { 'To the screen': () => ui.go('screen') }, null);
+  }
+  pass() {
+    const { ui, chapter } = this; if (!this.saved.passed.includes(chapter.name)) this.saved.passed.push(chapter.name);
+    this.leave(); this.save(); ui.go('jake'); ui.say(`You lived. ${chapter.name} is done.`, { Levels: () => ui.menu() }, null);
+  }
+
+  // ---- a command from the keyboard
+  async run(sql) {
+    const { term, sound } = this.ui, turn = this.turn;
+    if (this.mode !== 'practice' && this.mode !== 'test') return term.print(this.mode === 'explain' ? 'Click Jake and pick "Try it" first.' : 'Click Jake to go on.');
+    this.busy = term.busy = true; term.dirty = true; let r;
+    try { const grader = await this.warm(); r = await grader.check(this.task, sql); } catch (e) { console.warn(e); if (turn !== this.turn) return; this.busy = term.busy = false; return term.print('The computer is stuck. That did not count. Try again, or reload the page.'); }
+    if (turn !== this.turn) return; this.busy = term.busy = false;
+    if (r.names?.length) term.table(r.names, r.rows);
+    if (!r.ok) { term.print('WRONG. ' + r.why); if (this.mode === 'test') return this.strike(turn); return sound.wrong(); }
+    term.print('CORRECT.'); sound.right(); this.busy = term.busy = true; await wait(1100); if (turn !== this.turn) return; this.busy = term.busy = false;
+    if (this.mode === 'practice') return ++this.step < this.level.practice.length ? this.practice() : this.finish();
+    if (++this.q < this.questions.length) this.question(); else this.pass();
+  }
+}
