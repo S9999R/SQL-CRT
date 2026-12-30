@@ -5,7 +5,9 @@ import { Terminal } from './terminal.js';
 import { Jake } from './man.js';
 import { CHAPTERS } from './levels.js';
 import { Lesson } from './lesson.js';
+import { Fight } from './fight.js';
 
+const FIGHT_FIRST = true;                                        // only on the prototype branch: the fight can be started right away. For the real game set this to false, so it starts after the chapter test
 const $ = id => document.getElementById(id), canvas = $('view');
 const calm = matchMedia('(prefers-reduced-motion: reduce)').matches, phone = matchMedia('(hover:none) and (pointer:coarse)').matches;
 const sound = new Sound(phone), term = new Terminal();
@@ -30,13 +32,13 @@ const low = new THREE.WebGLRenderTarget(8, 8, { type: THREE.HalfFloatType, minFi
 const light = { lamp: { value: 1.25 }, crt: { value: 1.7 } };
 
 const post = new THREE.Mesh(new THREE.PlaneGeometry(2, 2), new THREE.ShaderMaterial({
-  depthTest: false, depthWrite: false, uniforms: { t: { value: low.texture }, size: { value: new THREE.Vector2() }, zap: { value: 0 } },
+  depthTest: false, depthWrite: false, uniforms: { t: { value: low.texture }, size: { value: new THREE.Vector2() }, zap: { value: 0 }, hurt: { value: 0 }, tint: { value: new THREE.Color(.16, .24, .34) }, on: { value: 1 } },
   vertexShader: 'varying vec2 u; void main(){ u=uv; gl_Position=vec4(position.xy,0.,1.); }',
-  fragmentShader: `varying vec2 u; uniform sampler2D t; uniform vec2 size; uniform float zap;
+  fragmentShader: `varying vec2 u; uniform sampler2D t; uniform vec2 size; uniform float zap,hurt,on; uniform vec3 tint;
     float bayer(vec2 p){ p=floor(mod(p,4.)); vec2 a=mod(p,2.), b=floor(p/2.); 
       float x=mod(a.x+a.y,2.)*2.+a.y, y=mod(b.x+b.y,2.)*2.+b.y; return (x*4.+y+.5)/16.; }
-    void main(){ vec3 c=texture2D(t,u).rgb; c+=vec3(.16,.24,.34)*zap*(.35+c*3.); c=c/(1.+c*.22);
-      vec2 d=u-.5; c*=1.-dot(d,d)*.9;
+    void main(){ vec3 c=texture2D(t,u).rgb; c+=tint*zap*(.35+c*3.); c=c/(1.+c*.22);
+      vec2 d=u-.5; c*=1.-dot(d,d)*.9; c=mix(c,vec3(.16,.006,.004),hurt*min(1.,.10+dot(d,d)*2.4))*on;
       c=pow(max(c,0.),vec3(1./2.2)); c=floor(c*40.+bayer(u*size))/40.;       // few colours, dithered
       gl_FragColor=vec4(c,1.); }`,
 }));
@@ -88,7 +90,7 @@ new GLTFLoader(manager).load('assets/room.glb', g => {
     fragmentShader: 'varying vec2 u; varying vec3 n,v; uniform float k; void main(){ float f=abs(dot(normalize(n),normalize(v))); gl_FragColor=vec4(vec3(1.,.74,.44)*k*.030*u.y*u.y*f*f,1.); }',
   })); cone.position.set(0.22, 1.40, -0.45); cone.userData.fx = true; scene.add(cone);
 });
-manager.onLoad = async () => { try { await document.fonts.load('32px VT323'); } catch { /* falls back to monospace */ } term.dirty = true; ready = true; $('load').remove(); $('title').hidden = $('enter').hidden = false; $('enter').focus(); if (phone) $('computer').showModal(); };
+manager.onLoad = async () => { try { await document.fonts.load('32px VT323'); } catch { /* falls back to monospace */ } term.dirty = true; ready = true; $('load').remove(); $('title').hidden = $('enter').hidden = false; $('straight').hidden = !FIGHT_FIRST; $(FIGHT_FIRST ? 'straight' : 'enter').focus(); if (phone) $('computer').showModal(); };
 
 // ---- typing: real keys, taps on the 3D keys, and phone keyboards all end up here
 const CODE = { ' ': 'Space', '-': 'Minus', '_': 'Minus', '=': 'Equal', '+': 'Equal', ',': 'Comma', '<': 'Comma', '.': 'Period', '>': 'Period', '/': 'Slash', '?': 'Slash', ';': 'Semicolon', ':': 'Semicolon', "'": 'Quote', '"': 'Quote', '[': 'BracketLeft', ']': 'BracketRight', '\\': 'Backslash', '`': 'Backquote', '!': 'Digit1', '@': 'Digit2', '#': 'Digit3', '$': 'Digit4', '%': 'Digit5', '^': 'Digit6', '&': 'Digit7', '*': 'Digit8', '(': 'Digit9', ')': 'Digit0' };
@@ -105,6 +107,7 @@ addEventListener('keydown', e => {
   const word = (e.ctrlKey || e.altKey) && !e.metaKey && /^(Backspace|Delete)$/.test(e.code);      // Alt is what a Mac uses
   if ((e.ctrlKey || e.metaKey || e.altKey) && !word || !e.code || e.code === 'Tab') return;
   if (view === 'hall') { if (intro && !e.repeat) skip = true; return; }     // the door button handles its own keys
+  if (fight.on) return fight.key(e);
   if (lesson.busy || $('dead').open || $('computer').open) return;
   if (e.code === 'Escape') { if ($('menu').hidden) go('seat'); else if (lesson.mode) toggleMenu(false); return; }
   if (!$('menu').hidden || document.activeElement?.matches('button,summary') && /Enter|Space/.test(e.code)) return;
@@ -130,7 +133,7 @@ function under(e) {
   ray.setFromCamera(new THREE.Vector2(e.clientX / innerWidth * 2 - 1, 1 - e.clientY / canvas.clientHeight * 2), camera);
   return ray.intersectObjects([...zones, ...(view === 'seat' ? Object.values(keys).map(k => k.o) : [])], false)[0]?.object.name;
 }
-const seated = () => ready && view !== 'hall' && $('menu').hidden && !lesson.busy;
+const seated = () => ready && view !== 'hall' && $('menu').hidden && !lesson.busy && !fight.on;
 canvas.addEventListener('pointerdown', e => { sound.start(); drag = { x: e.clientX, y: e.clientY, moved: 0 }; try { canvas.setPointerCapture(e.pointerId); } catch { /* already released */ } });
 canvas.addEventListener('pointermove', e => {
   if (!drag) { canvas.style.cursor = seated() && under(e) ? 'pointer' : 'default'; return; }
@@ -168,7 +171,13 @@ function say(text, buttons, target = SCREEN) {
 function quiet() { talk = null; $('say').hidden = true; }
 // ---- level menu
 function toggleMenu(open) { if (open) go('seat'); $('menu').hidden = !open; $('hint').hidden = open; $('levels').setAttribute('aria-expanded', open); }
-const lesson = new Lesson({ term, sound, jake: () => jake, say, quiet, go, zap, menu: () => toggleMenu(true), die: () => { sound.silence(true); $('dead').showModal(); }, changed: () => rows.forEach(r => r()) }), rows = [];
+function die(how, again) { sound.silence(true); $('how').textContent = how; $('again').textContent = again; $('dead').showModal(); }
+const lesson = new Lesson({ term, sound, jake: () => jake, say, quiet, go, zap, menu: () => toggleMenu(true), die: () => die('Three mistakes. Your sub-levels are still done.', 'Take the test again'), fight: c => fight.start(c), changed: () => rows.forEach(r => r()) }), rows = [];
+const fight = new Fight({ sound, say, quiet, calm, manager: THREE.DefaultLoadingManager, lamp: light.lamp, lives: $('lives'), box: $('say'),
+  light: v => { post.material.uniforms.on.value = v; }, flash: () => { zapped = 1; zapFor = 0.3; post.material.uniforms.tint.value.setRGB(.20, .13, .05); }, hurt: v => { post.material.uniforms.hurt.value = v; },
+  enter: c => { term.load([`${c.name.toUpperCase()} TEST`, '-'.repeat(41), 'ALL ANSWERS CORRECT.', 'YOU PASSED.'], []); go('seat'); $('hint').hidden = true; }, turn: () => { go('jake'); $('hint').hidden = true; }, jump: v => { look.yaw = look.pitch = 0; cam.pos.copy(v.pos); cam.at.copy(v.at); },
+  leave: () => { cam.pos.copy(VIEWS.jake.pos); cam.at.copy(VIEWS.jake.at); $('hint').hidden = !$('menu').hidden; }, die: () => die('Jake hit you three times.', 'Fight again'),
+  won: c => { if (!lesson.saved.beaten.includes(c.name)) lesson.saved.beaten.push(c.name); lesson.save(); go('jake'); say(`You win. ${c.name} is done.`, { 'Fight again': () => fight.start(c, true), Levels: () => toggleMenu(true) }, null); } });
 function row(list, label, run, state) {                         // state() -> [note, locked, current]
   const li = document.createElement('li'), b = document.createElement('button'), note = document.createElement('small'); b.append(label, note); b.onclick = run; li.append(b); list.append(li);
   rows.push(() => { const [text, locked, current] = state(); note.textContent = text; b.disabled = !!locked; if (current) b.setAttribute('aria-current', 'true'); else b.removeAttribute('aria-current'); });
@@ -181,15 +190,16 @@ for (const c of CHAPTERS) {
     toggleMenu(false); lesson.open(c, i); lesson.save();
   }, () => [!l.show ? 'Soon' : lesson.isDone(c, i) ? 'Done' : '', false, lesson.mode && lesson.level === l]));
   row(list, 'Test', () => { toggleMenu(false); lesson.test(c); }, () => lesson.saved.passed.includes(c.name) ? ['Passed'] : lesson.canTest(c) ? ['Ready'] : [`Locked: finish all ${c.levels.length} first`, true]);
+  if (fight.has(c)) row(list, 'Boss fight: Jake', () => { toggleMenu(false); lesson.leave(); fight.start(c); }, () => lesson.saved.beaten.includes(c.name) ? ['Won'] : FIGHT_FIRST || lesson.canFight(c) ? ['Ready'] : ['Locked: pass the test first', true]);
   $('menu').insertBefore(d, $('cheat'));
 }
 const useCode = () => { $('codesays').textContent = lesson.enter($('code').value); $('code').value = ''; };
 $('usecode').onclick = useCode; $('code').onkeydown = e => { if (e.key === 'Enter') useCode(); };
 lesson.save();
-$('levels').onclick = () => { if (lesson.busy) return; if ($('menu').hidden) toggleMenu(true); else if (lesson.mode) { toggleMenu(false); go('seat'); } };
+$('levels').onclick = () => { if (fight.on) { fight.stop(); toggleMenu(true); quiet(); return; } if (lesson.busy) return; if ($('menu').hidden) toggleMenu(true); else if (lesson.mode) { toggleMenu(false); go('seat'); } };
 $('dead').addEventListener('cancel', e => e.preventDefault());
-$('again').onclick = () => { $('dead').close(); sound.silence(false); lesson.begin(); };
-$('giveup').onclick = () => { $('dead').close(); sound.silence(false); lesson.leave(); toggleMenu(true); quiet(); };
+$('again').onclick = () => { $('dead').close(); sound.silence(false); if (fight.on) fight.start(fight.chapter, true); else lesson.begin(); };
+$('giveup').onclick = () => { $('dead').close(); sound.silence(false); fight.stop(); lesson.leave(); toggleMenu(true); quiet(); };
 addEventListener('click', () => { if (sound.ctx) sound.start(); });        // a phone pauses sound after a call or an app switch; any tap brings it back
 for (const b of $('move').children) { b.onpointerdown = e => e.preventDefault(); b.onclick = () => { tap(b.value); term.move(b.value); }; }      // phone keyboards have no arrows; keep theirs open
 $('mute').onclick = () => { sound.start(); sound.setMuted(!sound.muted); $('mute').textContent = 'Sound: ' + (sound.muted ? 'off' : 'on'); };
@@ -198,7 +208,8 @@ $('mute').onclick = () => { sound.start(); sound.setMuted(!sound.muted); $('mute
 const WALK = [[0, VIEWS.hall.pos, VIEWS.hall.at], [0.9, V(0, 1.62, 3.45), V(0, 1.42, 0)], [2.7, V(-0.12, 1.62, 1.45), V(0.25, 1.33, -0.8)], [4.6, V(-0.14, 1.62, 1.38), V(0.45, 1.40, -0.9)], [5.3, V(-0.10, 1.55, 1.05), V(0.2, 0.95, -0.6)], [6.1, VIEWS.seat.pos, VIEWS.seat.at]];
 const CUES = [[0, () => sound.open()], ...[1.1, 1.55, 2.0, 2.45, 4.85].map(t => [t, () => sound.step()]), [2.9, () => say('There you are. Sit down.', {}, CHAIR)], [4.7, () => sound.shut()], [5.4, () => sound.sit()]];
 let intro = null, skip = false;
-$('enter').onclick = () => { sound.start(); $('title').hidden = $('enter').hidden = true; intro = { at: now, cues: [...CUES] }; skip = calm; };
+$('straight').onclick = () => { sound.start(); $('title').hidden = $('enter').hidden = $('straight').hidden = true; document.querySelector('nav').hidden = false; cam.pos.copy(VIEWS.seat.pos); cam.at.copy(VIEWS.seat.at); lesson.warm().catch(() => {}); fight.start(CHAPTERS.find(c => fight.has(c))); };
+$('enter').onclick = () => { sound.start(); $('title').hidden = $('enter').hidden = $('straight').hidden = true; intro = { at: now, cues: [...CUES] }; skip = calm; };
 function walk() {
   const t = now - intro.at; while (intro.cues.length && t >= intro.cues[0][0] && !skip) intro.cues.shift()[1]();
   const ease = x => { x = THREE.MathUtils.clamp(x, 0, 1); return x * x * (3 - 2 * x); };
@@ -222,7 +233,7 @@ addEventListener('resize', resize); visualViewport?.addEventListener('resize', r
 
 const cam = { pos: VIEWS.hall.pos.clone(), at: VIEWS.hall.at.clone(), fov: 50 }, rad = THREE.MathUtils.degToRad;
 function aim(dt) {
-  const v = VIEWS[view], k = calm ? 1 : 1 - Math.exp(-dt * 5);
+  const v = fight.inside ? fight.view : VIEWS[view], k = calm ? 1 : 1 - Math.exp(-dt * 5);
   if (intro) walk();
   if (!intro && view !== 'hall') {
     const d = v.at.clone().sub(v.pos); if (view === 'seat' && camera.aspect < 0.8) d.y -= 0.24;      // tall phones: less ceiling
@@ -243,17 +254,18 @@ function stutter() {
 }
 // A shock: one jolt of light that fades, never a strobe. With reduced motion there is no flash or shaking, only the sound.
 let zapped = 0, zapFor = 1;
-function zap(seconds) { zapped = 1; zapFor = seconds; sound.zap(seconds); }
+function zap(seconds) { zapped = 1; zapFor = seconds; post.material.uniforms.tint.value.setRGB(.16, .24, .34); sound.zap(seconds); }
 function frame(ms) {
-  requestAnimationFrame(frame); const t = ms / 1000, dt = Math.min(0.05, t - last); last = t; now += dt; if (!ready) return;
-  aim(dt); if (term.draw(now)) glassTex.needsUpdate = true; glass.uniforms.time.value = calm ? 0 : now;
+  requestAnimationFrame(frame); const t = ms / 1000, real = t - last, dt = Math.min(0.05, real); last = t; now += dt; if (!ready) return;
+  fight.update(Math.min(1, real), camera); aim(dt); if (term.draw(now)) glassTex.needsUpdate = true; glass.uniforms.time.value = calm ? 0 : now;
   stutter(); zapped = Math.max(0, zapped - dt / zapFor); const jolt = calm ? 0 : zapped;
   post.material.uniforms.zap.value = jolt; light.lamp.value = 1.25 * lamp * (1 - 0.5 * jolt); light.crt.value = 1.7 + 2 * jolt + (calm ? 0 : 0.05 * Math.sin(now * 11));
   for (const k of Object.values(keys)) { const to = k.held ? 1 : 0; if (k.down !== to) { k.down += Math.sign(to - k.down) * Math.min(Math.abs(to - k.down), dt * 22); k.o.position.copy(k.y).addScaledVector(k.n, -0.0042 * k.down); } }
-  jake.update(now, dt, camera.position, calm);
+  if (!fight.inside) jake.update(now, dt, camera.position, calm);
   if (talk) { const n = Math.floor((now - talk.at) * 40); if (n <= talk.text.length + 20) $('say').children[1].textContent = calm ? talk.text : talk.text.slice(0, n); }
-  glass.uniforms.sharp.value = 0; renderer.setRenderTarget(low); renderer.setClearColor(0x020302, 1); renderer.clear(); renderer.render(scene, camera);
+  glass.uniforms.sharp.value = 0; renderer.setRenderTarget(low); renderer.setClearColor(0x020302, 1); renderer.clear(); renderer.render(fight.inside ? fight.scene : scene, camera);
   renderer.setRenderTarget(null); renderer.clear(); renderer.render(postScene, flat);
+  if (fight.inside) return;
   // second pass: depth of everything, then the glass at full resolution
   renderer.clearDepth(); scene.traverse(o => { if (o.userData.fx) o.visible = false; }); glassMesh.visible = false; scene.overrideMaterial = hidden; renderer.render(scene, camera);
   scene.overrideMaterial = null; glassMesh.visible = true; glass.uniforms.sharp.value = 1;
@@ -262,4 +274,4 @@ function frame(ms) {
 }
 requestAnimationFrame(frame);
 const where = (x, y, z) => { const p = V(x, y, z).project(camera); return [(p.x + 1) / 2, (1 - p.y) / 2]; };
-window.__proto = { go, where, term, keys, sound, light, lesson, get view() { return view; }, get jake() { return jake; }, get ready() { return ready; } };      // for the automated check
+window.__proto = { go, where, term, keys, sound, light, lesson, fight, fightFirst: FIGHT_FIRST, get view() { return view; }, get jake() { return jake; }, get ready() { return ready; } };      // for the automated check

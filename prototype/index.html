@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<title>SQL-CRT room prototype</title>
+<title>Fight boss prototype</title>
 <meta name="claude:search" content="Look-and-feel prototype for SQL-CRT, a first-person game that teaches SQL. A dark closed room in chunky, pixelated early-2000s console 3D with a beige CRT computer, keyboard, mouse and a faceless man in a shirt and tie. You walk in from a yellow hallway, Jake tells you to sit, and a menu of chapters and sub-levels opens. Each sub-level is explained, then practised on a real SQL engine; finishing a chapter unlocks its test, where Jake gives a shock for every mistake and the third is fatal. Click the screen to type on it, or click Jake for an explanation or a hint.">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <style>
@@ -37,6 +37,7 @@ button{font:inherit;font-size:22px;min-height:44px;padding:0 14px;color:#d9d3bd;
 button:hover{background:#2b2c23}
 button:focus-visible,summary:focus-visible{outline:3px solid #8dffae;outline-offset:-3px}
 #enter{position:fixed;white-space:nowrap;left:50%;bottom:12%;transform:translateX(-50%);font-size:30px;min-height:60px;padding:0 28px;background:#0b0c0ae0}
+#straight{position:fixed;white-space:nowrap;left:50%;bottom:calc(12% + 74px);transform:translateX(-50%);font-size:30px;min-height:60px;padding:0 28px;background:#0b0c0ae0;border-color:#c8452f}
 #title{position:fixed;left:0;right:0;top:9%;margin:0;text-align:center;font:72px/1 VT323,monospace;text-shadow:4px 4px 0 #000;pointer-events:none}
 #menu:not([hidden])~#say{left:auto;right:24px;transform:none;width:min(480px,calc(100% - 440px))}
 [hidden]{display:none!important}
@@ -55,20 +56,32 @@ dialog button{width:100%}
 #code{flex:1;min-width:0;height:44px;box-sizing:border-box;padding:0 8px;font:inherit;color:#8dffae;background:#000;border:2px solid #8b8468;text-transform:uppercase}
 #cheat p{flex-basis:100%;margin:0;font:inherit;color:#8dffae}
 #menu li button:disabled{color:#8b8468;cursor:default;background:none}
+body.fight #say{bottom:14px;font-size:24px}
+body.fight #say p{min-height:1.2em}
+#say.quiz p{min-height:0}
+#say.quiz div{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));margin-top:10px}
+#say.quiz button{text-align:left;padding:6px 12px;line-height:1.05;overflow-wrap:anywhere}
+#say.quiz button:disabled{color:#8b8468;cursor:default;background:none}
+#say.quiz button.right{color:#8dffae;border-color:#8dffae}
+#say.quiz button.wrong{color:#ff8b72;border-color:#c8452f}
+#lives{position:fixed;left:50%;top:12px;transform:translateX(-50%);display:flex;gap:22px;margin:0;padding:0 14px;height:44px;align-items:center;background:#0b0c0ae0;border:2px solid #55513f;font-size:24px;white-space:nowrap}
+#lives b{font-weight:normal;color:#c8452f;letter-spacing:3px}
 #load{position:fixed;inset:0;display:grid;place-content:center;background:#070806;font-size:28px;text-align:center}
-@media(max-width:640px){#menu{left:12px;top:auto;bottom:12px;transform:none;max-height:62%}#say{font-size:23px;bottom:46px}#menu:not([hidden])~#say{left:12px;right:12px;width:auto;top:70px;bottom:auto}#hint{font-size:19px}#title{font-size:56px}}
+@media(max-width:640px){#menu{left:12px;top:auto;bottom:12px;transform:none;max-height:62%}#say{font-size:23px;bottom:46px}#menu:not([hidden])~#say{left:12px;right:12px;width:auto;top:70px;bottom:auto}#hint{font-size:19px}#title{font-size:56px}#lives{top:64px}#say.quiz{font-size:21px}#say.quiz button{font-size:19px;padding:5px 8px}}
 </style>
 <script type="importmap">{"imports":{"three":"./vendor/three/three.module.js"}}</script>
 </head>
 <body>
 <canvas id="view" aria-label="A dark room with a CRT computer on a desk and a faceless man standing beside it"></canvas>
 <h1 id="title" hidden>SQL-CRT</h1>
+<button id="straight" hidden>Start the boss fight</button>
 <button id="enter" hidden>Open the door</button>
 <dialog id="computer" aria-labelledby="best"><form method="dialog"><h2 id="best">Best on a computer</h2><p>You type a lot in this game. For the best experience, open it on a computer with a keyboard.</p><button>Play on phone anyway</button></form></dialog>
-<dialog id="dead" aria-labelledby="died"><h2 id="died">You died</h2><p>Three mistakes. Your sub-levels are still done.</p><div><button id="again">Take the test again</button><button id="giveup">Back to the levels</button></div></dialog>
+<dialog id="dead" aria-labelledby="died"><h2 id="died">You died</h2><p id="how"></p><div><button id="again">Take the test again</button><button id="giveup">Back to the levels</button></div></dialog>
 <nav hidden><button id="levels">Levels</button><span id="move" hidden><button value="ArrowLeft" aria-label="Cursor left">&lt;</button> <button value="ArrowRight" aria-label="Cursor right">&gt;</button></span><button id="mute">Sound: on</button></nav>
 <section id="menu" aria-label="Levels" hidden><h1>Where do you want to start?</h1><div id="cheat"><p id="codesays" role="status"></p><label for="code">Code</label><input id="code" autocomplete="off" autocapitalize="characters" spellcheck="false" maxlength="20"><button id="usecode">Enter</button></div></section>
 <section id="say" aria-label="Jake" hidden><h2>Jake</h2><p aria-live="polite"></p><div></div></section>
+<p id="lives" hidden></p>
 <p id="hint" hidden></p>
 <input id="kb" aria-label="Type on the computer" autocomplete="off" autocapitalize="characters" spellcheck="false" tabindex="-1">
 <div id="load" role="status">Loading the room...</div>

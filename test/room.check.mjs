@@ -2,7 +2,7 @@
 // Run: node test/room.check.mjs [screenshot-folder] [learn,die,pass,phone]
 import assert from 'assert/strict'; import http from 'http'; import fs from 'fs'; import path from 'path'; import { execSync } from 'child_process'; import { createRequire } from 'module';
 let playwright; try { playwright = createRequire(import.meta.url)('playwright'); } catch { playwright = createRequire(execSync('npm root -g').toString().trim() + '/')('playwright'); }
-const root = path.join(import.meta.dirname, '../prototype'), out = process.argv[2], TYPE = { html: 'text/html', js: 'text/javascript', png: 'image/png', glb: 'model/gltf-binary', woff2: 'font/woff2', wasm: 'application/wasm' };
+const root = path.join(import.meta.dirname, '../prototype'), out = process.argv[2], TYPE = { html: 'text/html', css: 'text/css', js: 'text/javascript', png: 'image/png', glb: 'model/gltf-binary', woff2: 'font/woff2', wasm: 'application/wasm' };
 const server = http.createServer((q, r) => fs.readFile(path.join(root, q.url === '/' ? 'index.html' : path.normalize(q.url.split('?')[0])), (e, d) => { r.writeHead(e ? 404 : 200, { 'content-type': TYPE[q.url.split('.').pop()] || 'text/html' }); r.end(d); })).listen(0);
 const browser = await playwright.chromium.launch({ args: ['--use-angle=swiftshader', '--enable-unsafe-swiftshader'] }), errors = [];
 async function play(name, options, walk, part) {
@@ -52,7 +52,7 @@ async function play(name, options, walk, part) {
       await p.click('text=Take the test again'); assert.deepEqual(await p.evaluate(() => [__proto.lesson.strikes, __proto.lesson.q, __proto.view]), [0, 0, 'screen']); assert.ok(await p.evaluate(() => !__proto.jake.lit && !__proto.jake.bye));
     } else {
       for (let i = 0; i < tasks.length; i++) { await p.waitForFunction(i => __proto.lesson.q === i && !__proto.lesson.busy, i, { timeout: 20000 }); await answer(tasks[i]); }
-      await p.waitForFunction(() => /You lived/.test(document.querySelector('#say p').textContent), null, { timeout: 20000 }); await shot('13-passed'); await p.click('#say >> text=Levels'); assert.match(await p.textContent('details:has-text("Chapter 6") li:last-child button'), /Passed/);
+      await says(/You passed the test/); assert.ok(await p.evaluate(() => __proto.fight.on), 'passing the test starts the boss fight'); await shot('13-passed'); await p.click('#levels'); assert.ok(await p.evaluate(() => !__proto.fight.on)); assert.match(await p.textContent('details:has-text("Chapter 6") button:has-text("Test")'), /Passed/);
     }
   }
   await p.close();

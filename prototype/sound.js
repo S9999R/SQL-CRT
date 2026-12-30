@@ -94,6 +94,16 @@ export class Sound {
     this.hit(2600, 0.02, 0.6, 0, 'bandpass'); this.tone('sawtooth', 100, seconds, 0.20); this.tone('square', 203, seconds, 0.07);
     for (let t = 0; t < seconds * 0.9; t += 0.02 + Math.random() * 0.05) this.hit(2200 + Math.random() * 3000, 0.02 + Math.random() * 0.03, 0.25 + Math.random() * 0.35, t, 'bandpass');
   }
+  // ---- the fight with Jake
+  lampOff() { this.hit(1900, 0.03, 0.7, 0, 'bandpass'); this.hit(300, 0.12, 0.7, 0.01); }
+  lampOn() { this.hit(2600, 0.02, 0.6, 0, 'bandpass'); this.hit(420, 0.09, 0.6, 0.012); }
+  drag() { for (let t = 0; t < 0.75; t += 0.028 + Math.random() * 0.03) this.hit(330 + Math.random() * 260, 0.05, 0.22 + Math.random() * 0.16, t, 'bandpass'); this.hit(120, 0.22, 0.9, 0.85); }      // something heavy over the floor
+  tick(level = 1) { this.hit(3100, 0.018, 0.30 * level, 0, 'bandpass'); this.hit(700, 0.03, 0.22 * level); }
+  pat() { this.hit(240, 0.09, 0.55); }
+  grab() { this.hit(1500, 0.05, 0.35, 0, 'bandpass'); this.hit(3400, 0.03, 0.30, 0.09, 'bandpass'); }
+  cock() { this.hit(2400, 0.02, 0.5, 0, 'bandpass'); this.hit(1500, 0.03, 0.5, 0.07, 'bandpass'); }
+  dry() { this.hit(2900, 0.02, 0.6, 0, 'bandpass'); this.hit(900, 0.04, 0.4); }
+  shot() { this.hit(5200, 0.05, 1.3, 0, 'highpass'); this.hit(900, 0.22, 2.0); this.hit(150, 0.55, 2.2); this.hit(600, 0.9, 0.30, 0.06); }
   silence(on) { if (this.ctx) { this.hum.disconnect(); if (!on) this.hum.connect(this.humLevel); } }
   setMuted(m) { this.muted = m; if (this.ctx) this.out.gain.setTargetAtTime(m ? 0 : 0.9, this.ctx.currentTime, 0.02); }
 }

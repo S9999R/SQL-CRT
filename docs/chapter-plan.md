@@ -37,15 +37,20 @@ The gun is our own: a small cable gun, plugged into the computer. It gets its po
 
 Only on the `fight-boss-prototype` branch. These rules are for Jake; the other bosses get their own.
 
-1. You pass the Chapter 6 test. The lamp goes off, and everything changes in the dark.
-2. The lamp comes on. Jake sits across from you at a round green table with a revolver in the middle.
-3. You and Jake play rock, paper, scissors. A draw is played again.
-4. The winner spins the gun.
-5. The gun stops on Jake: you use it. You get a question with four answers and 30 seconds. Right: you hit him. Wrong or too late: you miss.
-6. The gun stops on you: Jake uses it. Same kind of question. Right: you are safe. Wrong or too late: he hits you.
-7. Three hits and you win. Three hits on you and you die.
+1. You sit at the computer, and the screen says that you passed. Jake looks at you: "Oh. You passed the test." The lamp goes off, and everything changes in the dark.
+2. The lamp comes on. Jake sits across from you at a round green table with a revolver in the middle. He leans back with his arms crossed and looks to his right. He sees you, puts both hands on the table and explains the rules.
+3. You and Jake play rock, paper, scissors. A draw is played again. This happens before every spin.
+4. The winner spins the gun. Where it stops is luck.
+5. The gun points at Jake: you use it. You get a question and 30 seconds. Right: the camera is already on Jake, so you only press Shoot. Wrong or too late: no shot.
+6. The gun points at you: Jake uses it. You get a question with less time each time: 30, 25, then 20 seconds. Right: you are safe. Wrong or too late: he hits you.
+7. Shot or no shot, the gun goes back on the table, and rock, paper, scissors starts again.
+8. Three hits and you win. Three hits on you and you die.
 
-Still open: rock, paper, scissors before every spin, or only once at the start.
+The clock is an old red counter. Only the digit that changes moves. Close to zero the clock grows and shakes, and so do the answer boxes.
+
+The questions are like a real exam and come only from the slides: four choices, or true or false. They are in `prototype/quiz.js`, each with the number printed on its slide.
+
+On this branch the title screen has a button that starts the fight right away, for testing. Set `FIGHT_FIRST` in `prototype/main.js` to `false` and the fight starts only after the Chapter 6 test. Do that when it goes into the real game.
 
 ### The look, from real screenshots
 

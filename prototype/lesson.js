@@ -6,16 +6,17 @@ import { RAISE, WAVE } from './man.js';
 const LIVES = 3, CODE = 'OPENTESTS', wait = ms => new Promise(r => setTimeout(r, ms));
 
 export class Lesson {
-  constructor(ui) {                                             // ui: term, sound, jake(), say, quiet, go, menu, zap, die, changed
-    this.ui = ui; this.mode = null; this.busy = false; this.turn = 0; this.saved = { done: {}, passed: [] };
+  constructor(ui) {                                             // ui: term, sound, jake(), say, quiet, go, menu, zap, die, fight, changed
+    this.ui = ui; this.mode = null; this.busy = false; this.turn = 0; this.saved = { done: {}, passed: [], beaten: [] };
     try { Object.assign(this.saved, JSON.parse(localStorage.getItem('sql-crt') || '{}')); } catch { /* private window: progress lasts until the page closes */ }
     ui.term.onRun = sql => this.run(sql);
   }
   save() { try { localStorage.setItem('sql-crt', JSON.stringify(this.saved)); } catch { /* as above */ } this.ui.changed(); }
   isDone(c, i) { return !!this.saved.done[c.name]?.includes(i); }
   canTest(c) { return c.levels.every((l, i) => l.show && (this.saved.open || this.isDone(c, i))); }
-  // for trying things out: the code opens every finished chapter's test, and typing it again locks them
-  enter(code) { if (code.trim().toUpperCase() !== CODE) return 'Wrong code.'; this.saved.open = !this.saved.open; this.save(); return this.saved.open ? 'All tests are open.' : 'Tests are locked again.'; }
+  canFight(c) { return this.saved.open || this.saved.passed.includes(c.name); }
+  // for trying things out: the code opens every finished chapter's test and fight, and typing it again locks them
+  enter(code) { if (code.trim().toUpperCase() !== CODE) return 'Wrong code.'; this.saved.open = !this.saved.open; this.save(); return this.saved.open ? 'All tests and fights are open.' : 'They are locked again.'; }
   warm() { return this.engine ||= import('./vendor/pglite/index.js').then(async m => { const pg = new m.PGlite(); await pg.waitReady; return new Grader(pg); }).catch(e => { this.engine = null; throw e; }); }
   get number() { return this.chapter.name.split(' ')[1]; }
 
@@ -68,7 +69,7 @@ export class Lesson {
   }
   pass() {
     const { ui, chapter } = this; if (!this.saved.passed.includes(chapter.name)) this.saved.passed.push(chapter.name);
-    this.leave(); this.save(); ui.go('jake'); ui.say(`You lived. ${chapter.name} is done.`, { Levels: () => ui.menu() }, null);
+    this.leave(); this.save(); if (ui.fight(chapter)) return; ui.go('jake'); ui.say(`You lived. ${chapter.name} is done.`, { Levels: () => ui.menu() }, null);
   }
 
   // ---- a command from the keyboard

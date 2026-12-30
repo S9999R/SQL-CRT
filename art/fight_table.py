@@ -1,10 +1,11 @@
 """Designs the boss fight in Blender: Jake on a chair, a round black table with a green top, and a revolver between you.
 
 Run:  python art/fight_table.py --out DIR [--samples N] [--only hero,jake,...]     then art/fight_table_sheet.mjs makes the pages.
+      python art/fight_table.py --out prototype/assets --export --samples 192      for the game
 Jake, the materials and the shape helpers come straight from build_scene.py, so he is the same man as in the game.
 """
 import sys, os, argparse
-ap = argparse.ArgumentParser(); ap.add_argument('--out', required=True); ap.add_argument('--samples', type=int, default=48); ap.add_argument('--only', default=''); B = ap.parse_args()
+ap = argparse.ArgumentParser(); ap.add_argument('--out', required=True); ap.add_argument('--samples', type=int, default=48); ap.add_argument('--only', default=''); ap.add_argument('--export', action='store_true', help='bake the light and write fight.glb and its textures for the game, no pictures'); B = ap.parse_args()
 src = open(os.path.join(os.path.dirname(os.path.abspath(__file__)), 'build_scene.py')).read(); mark = '# ---------------------------------------------------------------- '
 part = lambda a, b: src[src.index(mark + a) if a else 0:src.index(mark + b)]
 sys.argv = ['build_scene.py', '--out', B.out]; exec(part('', 'room') + part('the man', 'lights'))
@@ -42,10 +43,10 @@ for o, _ in man:
 # ---- pose him: every bone gets a new head and a turn, both in room axes
 rest = {b.name: b.matrix_local.copy() for b in arm.data.bones}; head = {b.name: b.head_local.copy() for b in arm.data.bones}; tail = {b.name: b.tail_local.copy() for b in arm.data.bones}
 def basis(x, y, z): return Matrix((x, y, z)).transposed()
-def pose(lean=.10, nod=.06, hands=None):
+def pose(lean=.10, nod=.06, hands=None, yaw=0):
     D = {}
     def put(n, R, at): D[n] = Matrix.Translation(at) @ R.to_4x4() @ Matrix.Translation(-head[n])
-    X = lambda a: Matrix.Rotation(a, 3, 'X'); put('hips', X(0), head['hips']); put('spine', X(lean * .5), D['hips'] @ head['spine']); put('chest', X(lean), D['spine'] @ head['chest']); put('head', X(nod), D['chest'] @ head['head'])
+    X = lambda a: Matrix.Rotation(a, 3, 'X'); put('hips', X(0), head['hips']); put('spine', X(lean * .5), D['hips'] @ head['spine']); put('chest', X(lean), D['spine'] @ head['chest']); put('head', Matrix.Rotation(yaw, 3, 'Z') @ X(nod), D['chest'] @ head['head'])
     for s, sx in (('L', 1), ('R', -1)):
         wrist, fingers, palm = hands[s]; S = D['chest'] @ head['upper.' + s]; E0, W0 = head['fore.' + s], head['hand.' + s]; l1, l2 = (E0 - head['upper.' + s]).length, (W0 - E0).length
         way = Vector(wrist) - S; far = min(way.length, l1 + l2 - .004); way.normalize(); bow = Vector((sx * .34, .30, -.80)); bow = (bow - way * bow.dot(way)).normalized(); c = (l1 * l1 + far * far - l2 * l2) / (2 * l1 * far); E = S + way * l1 * c + bow * l1 * math.sqrt(1 - c * c); W1 = S + way * far
@@ -93,7 +94,7 @@ def revolver():
         bm = bmesh.new(); a = [bm.verts.new((-w / 2, y, z)) for y, z in pts]; c = [bm.verts.new((w / 2, y, z)) for y, z in pts]; n = len(pts); bm.faces.new(a); bm.faces.new(c[::-1]); [bm.faces.new((a[i], c[i], c[(i + 1) % n], a[(i + 1) % n])) for i in range(n)]
         bmesh.ops.recalc_face_normals(bm, faces=bm.faces)
         if bev: bmesh.ops.bevel(bm, geom=bm.edges[:], offset=bev, segments=1, affect='EDGES')
-        return finish(bm, name, m, 'fight', smooth=30)
+        bmesh.ops.recalc_face_normals(bm, faces=bm.faces); return finish(bm, name, m, 'fight', smooth=30, recalc=False, flip=bm.calc_volume(signed=True) < 0)
     cyl(.034, .176, .0105, .0098, .020, 8, 'barrel', 'gunmetal'); cyl(.176, .1775, .0056, .0056, .020, 8, 'bore', 'void'); cyl(.030, .044, .0145, .0145, .020, 8, 'collarG', 'brass'); cyl(.166, .176, .0125, .0125, .020, 8, 'crown', 'worn')
     side([(.034, .028), (.172, .028), (.172, .034), (.034, .036)], .007, 'rib', 'gunmetal', .001); side([(.158, .033), (.172, .033), (.170, .046), (.166, .046)], .004, 'sight', 'worn', .0007)
     tube([(0, .040, .004), (0, .120, .004)], .0052, 'rod', 'worn', 'fight', 6, up=Vector((0, 0, 1))); box('lug', (0, .122, .008), (.010, .012, .016), 'gunmetal', 'fight', .002)
@@ -123,14 +124,57 @@ def aim(o, pos, at): o.location = pos; o.rotation_euler = (Vector(at) - Vector(p
 cam = bpy.data.objects.new('cam', bpy.data.cameras.new('cam')); scene.collection.objects.link(cam); scene.camera = cam; cam.data.sensor_fit = 'VERTICAL'; cam.data.clip_start = .01
 w = bpy.data.worlds.new('w'); scene.world = w; w.use_nodes = True; bg = w.node_tree.nodes['Background'].inputs
 cy = scene.cycles; cy.samples = B.samples; cy.max_bounces = 4; cy.use_denoising = False; cy.pixel_filter_type = 'BOX'; cy.filter_width = .01; scene.view_settings.view_transform = 'Standard'; scene.render.film_transparent = True; scene.render.image_settings.color_mode = 'RGBA'; scene.render.threads_mode = 'FIXED'; scene.render.threads = 4
+def table_light():
+    bg[0].default_value = (.5, .6, .8, 1); bg[1].default_value = .004; c = Vector((TC.x, TC.y - .04, FLOOR + 2.12))
+    return [light('SPOT', c, (c.x, c.y, 0), 74, (1, .78, .50), spot_size=math.radians(128), spot_blend=.5, shadow_soft_size=.04), light('SPOT', (-.28, -1.55, 1.42), (0, -.05, 1.66), 5.5, (1, .88, .70), spot_size=math.radians(26), spot_blend=.8, shadow_soft_size=.10), light('SPOT', (0, -1.0, TOP + .25), (0, 0, 1.52), 1.6, (.84, 1, .78), spot_size=math.radians(70), spot_blend=1, shadow_soft_size=.15), light('SPOT', (.75, .95, 2.05), (.05, 0, 1.55), 26, (.60, .72, 1), spot_size=math.radians(50), spot_blend=.6, shadow_soft_size=.08)]
+def hands_light(man):
+    '''His hands turn over in the game, so they get soft light from all sides, painted over the first picture.'''
+    o = man.copy(); o.data = man.data.copy(); scene.collection.objects.link(o); o.modifiers.clear(); bm = bmesh.new(); bm.from_mesh(o.data); la = bm.faces.layers.int['hand']; bmesh.ops.delete(bm, geom=[f for f in bm.faces if not f[la]], context='FACES'); bm.to_mesh(o.data); bm.free()
+    size = bpy.data.images['man'].size[0]; img = bpy.data.images.new('hands', size, size); bg[0].default_value = (1, .84, .66, 1); bg[1].default_value = .34
+    for sl in o.material_slots: nt = sl.material.node_tree; nt.nodes['BAKE'].image = img
+    for x in scene.objects: x.hide_render = x is not o
+    bpy.ops.object.select_all(action='DESELECT'); o.select_set(True); bpy.context.view_layer.objects.active = o; bpy.ops.object.bake(type='COMBINED')
+    import numpy as np; a, b = (np.array(bpy.data.images[n].pixels[:]).reshape(-1, 4) for n in ('man', 'hands')); on = b[:, :3].sum(1) > .004; a[on] = b[on]; a[:, 3] = 1; im = bpy.data.images['man']; im.pixels[:] = a.ravel().tolist(); im.save(); bpy.data.objects.remove(o)
+    for x in scene.objects: x.hide_render = False
+    print('hands', int(on.sum()), flush=True)
+def export():
+    global GUN
+    [bpy.data.objects.remove(o) for k in ('gun', 'yours') for o in T.pop(k)]; GUN = Matrix.Translation((0, 0, 3)) @ Matrix.Scale(1.12, 4); group('gun', revolver)      # the gun moves in the game, so it is lit on its own
+    for k in ('gunmetal', 'worn', 'brass'): M[k].node_tree.nodes['Principled BSDF'].inputs['Metallic'].default_value = 0
+    def join(objs):
+        bpy.ops.object.select_all(action='DESELECT'); [o.select_set(True) for o in objs]; bpy.context.view_layer.objects.active = objs[0]; bpy.ops.object.join(); return bpy.context.view_layer.objects.active
+    def bake(o, name, size):
+        o.name = name
+        while o.data.uv_layers: o.data.uv_layers.remove(o.data.uv_layers[0])
+        o.data.uv_layers.new(name='bake'); bpy.context.view_layer.objects.active = o; bpy.ops.object.mode_set(mode='EDIT'); bpy.ops.mesh.select_all(action='SELECT'); bpy.ops.uv.smart_project(angle_limit=math.radians(60), island_margin=.003); bpy.ops.object.mode_set(mode='OBJECT')
+        img = bpy.data.images.new(name, size, size)
+        for sl in o.material_slots: nt = sl.material.node_tree; nd = nt.nodes.get('BAKE') or nt.nodes.new('ShaderNodeTexImage'); nd.name = 'BAKE'; nd.image = img; nt.nodes.active = nd
+        bpy.ops.object.select_all(action='DESELECT'); o.select_set(True); bpy.ops.object.bake(type='COMBINED'); img.filepath_raw = f'{OUT}/fight_{name}.png'; img.file_format = 'PNG'; img.save(); print('baked', name, len(o.data.polygons), flush=True); return o
+    cy.use_denoising = True; bk = scene.render.bake; bk.use_pass_glossy = False; bk.use_pass_transmission = False; bk.margin = 6; L = table_light(); arms = [o for o in T['jake'] if o.name.split('.')[0] in ('sleeve', 'cuff', 'palm', 'finger', 'thumb')]
+    for o in arms: o.hide_render = True                                  # his hands move, so they leave no shadow on the cloth
+    out = [bake(join(T['table'] + T['seat'] + T['lamp']), 'set', 1024), bake(join(T['floor']), 'ground', 256)]
+    for o in arms: o.hide_render = False
+    for o in T['jake']:
+        for d in o.data.attributes.new('hand', 'INT', 'FACE').data: d.value = o.name.split('.')[0] in ('cuff', 'palm', 'finger', 'thumb')
+    bg[1].default_value = .025; out.append(bake(join(T['jake']), 'man', 768)); [bpy.data.objects.remove(o) for o in L]
+    hands_light(out[-1]); bg[0].default_value = (.5, .6, .8, 1); bg[1].default_value = .10; at = Vector((0, 0, 3)); L = [light('AREA', at + Vector(v), at, e, c, size=.5) for v, e, c in (((.9, .1, .5), 6, (1, .80, .55)), ((-.9, .1, .5), 6, (1, .80, .55)), ((0, .3, -1), 2, (.7, 1, .75)))]      # both sides are lit: it lies on either one
+    out.append(bake(join(T['gun']), 'gun', 512)); out[-1].data.transform(Matrix.Translation((0, 0, -3)))
+    # the game's code expects Jake to be turned by -20 degrees, so the whole scene is
+    for b in arm.pose.bones: b.matrix_basis = Matrix.Identity(4)
+    turn = Matrix.Rotation(math.radians(-20), 4, 'Z'); [o.data.transform(turn) for o in out[:3]]
+    bpy.context.view_layer.objects.active = arm; bpy.ops.object.mode_set(mode='EDIT'); [b.transform(turn) for b in arm.data.edit_bones]; bpy.ops.object.mode_set(mode='OBJECT')
+    for o in out: name = o.name; o.data.materials.clear(); o.data.materials.append(bpy.data.materials.new('fight_' + name))
+    out[2].parent = arm; bpy.ops.object.select_all(action='DESELECT'); [o.select_set(True) for o in out + [arm]]; bpy.context.view_layer.objects.active = arm
+    bpy.ops.export_scene.gltf(filepath=f'{OUT}/fight.glb', export_format='GLB', use_selection=True, export_image_format='NONE', export_animations=False, export_yup=True); print('done', os.path.getsize(f'{OUT}/fight.glb')); sys.exit()
 def shot(name, w, h, pos, at, fov, show=None, dark=False):
     if B.only and name not in B.only.split(','): return
     for k, objs in T.items():
         for o in objs: o.hide_render = bool(show) and k not in show
     aim(cam, pos, at); cam.data.angle = math.radians(fov); scene.render.resolution_x, scene.render.resolution_y = w, h; at = Vector(at); size = (Vector(pos) - at).length * math.tan(math.radians(fov / 2))
-    if dark: bg[0].default_value = (.5, .6, .8, 1); bg[1].default_value = .004; c = Vector((TC.x, TC.y - .04, FLOOR + 2.12)); L = [light('SPOT', c, (c.x, c.y, 0), 74, (1, .78, .50), spot_size=math.radians(128), spot_blend=.5, shadow_soft_size=.04), light('SPOT', (-.28, -1.55, 1.42), (0, -.05, 1.66), 5.5, (1, .88, .70), spot_size=math.radians(26), spot_blend=.8, shadow_soft_size=.10), light('SPOT', (0, -1.0, TOP + .25), (0, 0, 1.52), 1.6, (.84, 1, .78), spot_size=math.radians(70), spot_blend=1, shadow_soft_size=.15), light('SPOT', (.75, .95, 2.05), (.05, 0, 1.55), 26, (.60, .72, 1), spot_size=math.radians(50), spot_blend=.6, shadow_soft_size=.08)]
+    if dark: L = table_light()
     else: bg[0].default_value = (.6, .66, .8, 1); bg[1].default_value = .35; f = (at - Vector(pos)).normalized(); r = f.cross(Vector((0, 0, 1))).normalized(); u = r.cross(f); d = size * 3.2; L = [light('AREA', at + (-f * .9 - r * .8 + u * .8) * d, at, 34 * d * d, (1, .94, .85), size=d * .35), light('AREA', at + (-f * .6 + r * 1.0) * d, at, 7 * d * d, (.8, .88, 1), size=d * .6), light('AREA', at + (f * .8 + r * .4 + u * .9) * d, at, 26 * d * d, (.85, .92, 1), size=d * .4)]
     scene.render.filepath = os.path.join(OUT, name + '.png'); bpy.ops.render.render(write_still=True); [bpy.data.objects.remove(o) for o in L]; print('done', name, flush=True)
+if B.export: export()
 tris = lambda k: sum(len(p.vertices) - 2 for o in T[k] for p in o.data.polygons)
 EYE = (0, -1.80, FLOOR + 1.27)
 shot('hero', 640, 400, EYE, (0, -.45, 1.33), 47, ('jake', 'table', 'seat', 'gun', 'floor'), True)
@@ -140,6 +184,10 @@ for k, yaw in (('jake_front', 0), ('jake_side', 62), ('jake_back', 180)):
     v = Matrix.Rotation(math.radians(yaw), 3, 'Z') @ Vector((0, -5, .35)); shot(k, 230, 300, Vector((0, -.10, 1.12)) + v, (0, -.10, 1.12), 20.5, ('jake', 'seat'))
 shot('jake_face', 230, 300, (.10, -1.9, 1.62), (0, -.06, 1.58), 18, ('jake',)); shot('hands', 320, 200, (0, -1.45, TOP + .62), (0, -.42, TOP + .02), 24, ('jake', 'table'))
 shot('table', 426, 300, (.9, -3.1, 1.95), (0, TC.y, FLOOR + .42), 24, ('table',)); shot('chair', 200, 300, (1.5, -2.6, 1.7), (0, .075, FLOOR + .52), 24, ('seat',)); shot('top', 300, 300, TC + Vector((0, -.001, TOP + 2.4)), TC + Vector((0, 0, TOP)), 28, ('table',))
+CROSSED = {'L': ((-.050, -.150, 1.185), (-1, .25, .20), (0, 1, 0)), 'R': ((.045, -.180, 1.225), (1, .30, .14), (0, 1, 0))}; scenery = ('jake', 'table', 'seat', 'gun', 'floor')
+if not B.only or 'enter' in B.only:                                       # how the fight starts: he waits, he sees you, he puts his hands on the table
+    pose(-.20, .02, CROSSED, -.95); shot('enter1', 426, 266, EYE, (0, -.45, 1.33), 47, scenery, True); pose(-.20, .10, CROSSED); shot('enter2', 426, 266, EYE, (0, -.45, 1.33), 47, scenery, True); pose(.12, .06, HANDS); shot('enter3', 426, 266, EYE, (0, -.45, 1.33), 47, scenery, True)
+    pose(-.20, .02, CROSSED, -.95); shot('enter_front', 320, 266, (0, -5.1, 1.47), (0, -.10, 1.36), 14.5, ('jake', 'seat')); v = Matrix.Rotation(math.radians(-58), 3, 'Z') @ Vector((0, -5, .35)); shot('enter_side', 320, 266, Vector((0, -.05, 1.12)) + v, (0, -.05, 1.12), 20.5, ('jake', 'seat')); pose(hands=HANDS)
 def regun(m):
     global GUN
     for o in T['gun']: bpy.data.objects.remove(o)
@@ -150,4 +198,4 @@ if not B.only or any(k.startswith(('gun', 'at_him')) for k in B.only.split(','))
     shot('gun_side', 640, 340, (1.2, .048, -.018), (0, .048, -.022), 8.2, only); shot('gun_left', 426, 280, (-1.0, .55, .30), (0, .045, -.018), 11, only); shot('gun_front', 200, 280, (.34, 1.1, .16), (.012, .03, -.018), 11.5, only); shot('gun_top', 426, 160, (.001, .048, 1.2), (0, .048, 0), 4.6, only)
 open(os.path.join(OUT, 'info.json'), 'w').write(__import__('json').dumps({k: tris(k) for k in T}))
 if not B.only:
-    regun(lying(158)); [setattr(o, 'hide_render', False) for v in T.values() for o in v]; aim(cam, EYE, (0, -.45, 1.33)); cam.data.angle = math.radians(47); c = Vector((TC.x, TC.y - .04, FLOOR + 2.12)); light('SPOT', c, (c.x, c.y, 0), 74, (1, .78, .50), spot_size=math.radians(128), spot_blend=.5, shadow_soft_size=.04); bpy.ops.wm.save_as_mainfile(filepath=os.path.join(OUT, 'fight.blend'), compress=True)
+    regun(lying(158)); [setattr(o, 'hide_render', False) for v in T.values() for o in v]; aim(cam, EYE, (0, -.45, 1.33)); cam.data.angle = math.radians(47); table_light(); bpy.ops.wm.save_as_mainfile(filepath=os.path.join(OUT, 'fight.blend'), compress=True)
