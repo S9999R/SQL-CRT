@@ -45,7 +45,7 @@ export class Jake {
     }
     mesh.geometry.morphTargetsRelative = true; mesh.geometry.morphAttributes.position = [hold, push].map(a => new THREE.BufferAttribute(a, 3)); mesh.updateMorphTargets(); mesh.material.needsUpdate = true; this.hands = mesh;
   }
-  // the shock device: a small box with a red button, kept inside the jacket
+  // the shock device: a small box with a red button, kept in the coat pocket on his left side
   makeDevice() {
     const d = new THREE.Group(), part = (geo, color, x, y, z) => { const m = new THREE.Mesh(geo, [].concat(color).map(c => new THREE.MeshBasicMaterial({ color: new THREE.Color(...c) }))); if (m.material.length === 1) m.material = m.material[0]; m.position.set(x, y, z); d.add(m); return m; };
     const g = k => [k, k, k * 0.9]; part(new THREE.BoxGeometry(0.062, 0.120, 0.022), [g(0.020), g(0.035), g(0.05), g(0.01), g(0.030), g(0.02)], 0, 0, 0); part(new THREE.CylinderGeometry(0.018, 0.018, 0.003, 12).rotateX(Math.PI / 2), [g(0.012), g(0.012), g(0.012)], 0.001, 0.026, 0.0115);
@@ -80,17 +80,17 @@ export class Jake {
     this.set('spine', rot(LEFT, 0.006 * br + 0.015 * p).multiply(rot(FWD, 0.010 * sl)));
     this.set('chest', rot(LEFT, -0.012 * br).multiply(rot(UP, this.yaw * 0.12 - 0.10 * p)));
     this.set('head', rot(UP, this.yaw * 0.88 + 0.02 * sl).multiply(rot(LEFT, this.pitch * 0.8 + 0.05 * beat)).multiply(rot(FWD, 0.05 + 0.03 * sl)));
-    // left arm: hanging, or into the jacket and out again with the device held up
+    // left arm: hanging, or down to the coat pocket on his left side, then out and up in front of his chest with the device
     this.out = Math.max(0, Math.min(1, this.out + (this.held ? dt : -dt) / 1.3)); const a = ease(Math.min(1, this.out / 0.45)), h = ease(Math.max(0, (this.out - 0.45) / 0.55)), push = Math.max(0, 1 - Math.abs(now - this.pressed - 0.12) / 0.12);
     const dir = (l, u, f) => new THREE.Vector3().addScaledVector(LEFT, l).addScaledVector(UP, u).addScaledVector(FWD, f).normalize(), Sl = this.b.upperL.at, El = this.b.foreL.at, Wl = this.b.handL.at;
-    const turn = (from, pocket, up) => q().slerp(q().setFromUnitVectors(from, pocket), a).slerp(q().setFromUnitVectors(from, up), h);
-    const Lu = turn(El.clone().sub(Sl).normalize(), dir(0.45, -0.85, -0.1), dir(0.00, -0.86, 0.50)).premultiply(rot(FWD, 0.010 * br)), along = Wl.clone().sub(El).normalize(), Lf = turn(along, dir(-0.75, 0.25, 0.27), dir(-0.42, 0.78, 0.47));
+    const turn = (from, pocket, out, up) => { const o = q().setFromUnitVectors(from, out); return q().slerp(q().setFromUnitVectors(from, pocket), a).slerp(o, h).slerp(o.clone().slerp(q().setFromUnitVectors(from, up), h), h); };
+    const Lu = turn(El.clone().sub(Sl).normalize(), dir(0.28, -0.80, -0.52), dir(0.34, -0.93, 0.10), dir(0.00, -0.86, 0.50)).premultiply(rot(FWD, 0.010 * br)), along = Wl.clone().sub(El).normalize(), Lf = turn(along, dir(-0.10, -0.93, 0.36), dir(0.30, -0.05, 0.95), dir(-0.42, 0.78, 0.47));
     // the front of the box looks at you with its top up; the wrist and the forearm share that turn
     const face = dir(-0.34, 0.10 - 0.05 * push, 0.92), side = UP.clone().addScaledVector(LEFT, -0.12).cross(face).normalize(), show = q().setFromRotationMatrix(new THREE.Matrix4().makeBasis(side, face.clone().cross(side), face)).multiply(this.frame.quat.clone().invert());
     const wrist = Lf.clone().invert().multiply(show); if (wrist.w < 0) wrist.set(-wrist.x, -wrist.y, -wrist.z, -wrist.w); const twist = rot(along, 2 * Math.atan2(along.dot(wrist), wrist.w) * h); Lf.multiply(twist); const bend = q().slerp(Lf.clone().invert().multiply(show), h);
     this.set('upperL', Lu); this.set('foreL', Lu.clone().invert().multiply(Lf).multiply(rot(LEFT, (-0.05 + 0.02 * sl) * (1 - a)))); this.set('handL', bend);
     this.hands.morphTargetInfluences[0] = ease(Math.max(0, Math.min(1, (this.out - 0.2) / 0.2))); this.hands.morphTargetInfluences[1] = ease(push);
-    this.device.visible = this.out > 0.54; this.button.position.z = 0.016 - 0.005 * push; this.led.material.color.setRGB(...(now - this.pressed < 1 ? [1.6, 0.1, 0.05] : [0.1, 0.9, 0.25]));
+    this.device.visible = this.out > 0.40; this.button.position.z = 0.016 - 0.005 * push; this.led.material.color.setRGB(...(now - this.pressed < 1 ? [1.6, 0.1, 0.05] : [0.1, 0.9, 0.25]));
     // the eye comes up slowly, then breathes a little
     this.glow = Math.max(0, Math.min(1, this.glow + (this.lit ? dt : -dt) / 0.7)); const lum = ease(this.glow) * (1 + 0.15 * sl); this.eye.core.visible = this.glow > 0; this.eye.core.material.color.setRGB(4 * lum, 0.12 * lum, 0.06 * lum); this.eye.halo.material.color.setRGB(0.9 * lum, 0.03 * lum, 0.015 * lum);
     // right arm: aim the elbow part of the way, then the forearm and open hand at the glass
