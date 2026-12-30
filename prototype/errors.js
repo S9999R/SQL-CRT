@@ -100,7 +100,7 @@ export function plain(e, sql, tables, columns) {
     case '42803': return /not allowed in/.test(m) ? 'COUNT, SUM and AVG cannot go in WHERE or ON. Use HAVING.' : /nested/.test(m) ? 'You cannot put COUNT, SUM or MAX inside another one.' : (c => `${c} is not in GROUP BY. Add it there, or remove it here.`)(columns.find(c => c.toLowerCase() === named.split('.').pop()) || named);
     case '21000': return 'The inner query gives many rows. Use IN, ANY or ALL, not only = or >.';
     case '2BP01': return 'Something else uses it. Add CASCADE to remove that too.';
-    case '42702': return `More than one table has ${named}. Say which one, like E.${columns.find(c => c.toLowerCase() === named) || named}`;
+    case '42702': { const c = columns.find(c => c.toLowerCase() === named) || named; return `More than one table has ${c}. Say which one, like E.${c}`; }
     case '42883': { const f = /function (\w+)/.exec(m)?.[1]?.toUpperCase(); if (f === 'COUNT') return 'COUNT takes one column or *.'; if (['SUM', 'AVG'].includes(f)) return `${f} works on a column with numbers.`; } return m.startsWith('operator') ? 'You compare text with a number. Text needs quotes, numbers do not.' : `There is no function called ${/function (\w+)/.exec(m)?.[1]}.`;
     case '22P02': case '22007': case '22008': return /date/.test(m) || e.code === '22008' ? "A date looks like '1990-12-31'." : `"${named}" is text, but that column holds a number.`;
     case '22001': return 'That text is too long for the column.';

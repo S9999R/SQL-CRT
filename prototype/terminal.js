@@ -62,7 +62,7 @@ export class Terminal {
     let top = Math.max(0, body.length - room); if (row < top) top = row; body.push(...this.output);
     g.fillStyle = '#000'; g.fillRect(0, 0, W, H);
     g.font = SIZE + 'px VT323, Symbols, monospace'; g.textBaseline = 'top'; g.fillStyle = '#fff';
-    const cw = g.measureText('M').width, shown = [...this.head, ...body.slice(top, top + room)]; shown.forEach((r, i) => g.fillText(r, LEFT, TOP + i * LINE));
+    const cw = g.measureText('M').width, shown = [...this.head, ...body.slice(top, top + room)]; shown.forEach((r, i) => g.fillText(r.replace(/f(?=[fil])/g, 'f\u200c'), LEFT, TOP + i * LINE));
     if (on && !this.busy) {
       const i = this.head.length + row - top, x = LEFT + col * cw, y = TOP + i * LINE; g.fillRect(x, y + 3, cw - 1, SIZE - 8);
       g.fillStyle = '#000'; g.fillText(shown[i][col] || '', x, y);

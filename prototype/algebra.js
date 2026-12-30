@@ -10,6 +10,7 @@ const stop = why => { throw new Error(why); }, low = s => s.toLowerCase();
 export const symbolFor = word => WORDS[low(word)];
 
 function tokens(text) {
+  text = text.replace(/[‘’]/g, "'").replace(/∗/g, '*').replace(/<-/g, '←'); const big = /\b\d+(?:,\d{3})+\b/.exec(text.replace(/'[^']*'/g, '')); if (big) stop(`Write ${big[0].replace(/,/g, '')} and not ${big[0]}.`);
   const out = [];
   for (const m of text.matchAll(/'(?:[^']|'')*'|\d+(?:\.\d+)?|\w+|<=|>=|<>|!=|[^\s]/g)) { const s = WORDS[low(m[0])] || (m[0] === '-' ? '−' : m[0]); out.push({ s, kind: s[0] === "'" ? 'text' : /^\d/.test(s) ? 'number' : /^\w/.test(s) ? 'name' : 'mark' }); }
   if (out.some(t => t.s === "'")) stop('A quote is not closed. Text needs a quote on both sides.');
@@ -18,6 +19,7 @@ function tokens(text) {
 
 // text -> { sql, names }.  tables: { EMPLOYEE: ['Fname', ...], ... }
 export function toSQL(text, tables) {
+  const steps = {}, columnNames = Object.values(tables).flat().map(low);         // steps: results that got a name with ←
   const t = tokens(text); let i = 0;
   const at = (s, k = 0) => t[i + k]?.s === s, is = (kind, k = 0) => t[i + k]?.kind === kind, near = () => t[i] ? `at ${t[i].s}` : 'at the end', up = (k = 0) => t[i + k]?.s.toUpperCase();
   const need = (s, why) => at(s) ? i++ : stop(why || `Expected ${s} ${near()}.`), name = what => is('name') ? t[i++].s : stop(`Expected ${what} ${near()}.`);
@@ -57,6 +59,7 @@ export function toSQL(text, tables) {
     if (at('ρ')) {
       i++; let table, names; if (is('name')) table = t[i++].s;
       if (at('(')) { const next = t[closing(i) + 1]; if (next && (next.s === '(' || next.kind === 'name' || 'σπρ'.includes(next.s))) { i++; names = [name('a new column name')]; while (at(',')) { i++; names.push(name('a new column name')); } need(')'); } }
+      if (names === undefined && table && columnNames.includes(low(table)) && t[i]) { const r = operand('ρ'); if (r.cols.length === 1) return { sql: r.sql, cols: [{ name: table, tables: r.cols[0].tables }] }; stop(`Put new column names in brackets, like ρ (${table})`); }      // slide 67 writes ρ Ssn for a new column name
       if (!table && !names) stop('ρ needs a new name, like ρ S (EMPLOYEE)'); const r = operand('ρ'); if (names && names.length !== r.cols.length) stop(`ρ gives ${names.length} column name${names.length > 1 ? 's' : ''}, but the table has ${r.cols.length} columns.`);
       return { sql: r.sql, cols: r.cols.map((c, k) => ({ name: names ? names[k] : c.name, tables: table ? [low(table)] : c.tables })) };
     }
@@ -67,6 +70,7 @@ export function toSQL(text, tables) {
       return { cols: [...g.map(k => r.cols[k]), ...totals.map(x => ({ name: `${x.f}_${x.ref?.name || 'all'}`, tables: [] }))], sql: `SELECT ${[...g.map(k => 't.c' + k), ...a].map((x, n) => `${x} AS c${n}`).join(', ')} FROM (${r.sql}) t${g.length ? ` GROUP BY ${g.map(k => 't.c' + k).join(', ')}` : ''}` };
     }
     if (up() === 'SELECT') stop('This is algebra, not SQL. Start with π, σ or a table name.'); if (TOTALS[up()]) stop(`Write ℱ before ${up()}, like ℱ ${up()} Salary (EMPLOYEE)`);
+    if (steps[up()?.toLowerCase()]) return steps[low(t[i++].s)]; if (at('←')) stop('Write a name before ←, like D5 ← σ Dno=5 (EMPLOYEE)');
     const n = name('a table'), real = Object.keys(tables).find(k => low(k) === low(n)); if (!real) stop(`There is no table called ${n}.`);
     return { cols: tables[real].map(c => ({ name: c, tables: [low(real)] })), sql: `SELECT ${tables[real].map((c, k) => `${c} AS c${k}`).join(', ')} FROM ${real}` };
   }
@@ -104,7 +108,14 @@ export function toSQL(text, tables) {
     while (SETS[t[i]?.s]) { const op = t[i++].s; if (!t[i]) stop(`${op} needs a table on both sides.`); const b = product(); if (a.cols.length !== b.cols.length) stop(`Both sides of ${op} need the same number of columns. Yours have ${a.cols.length} and ${b.cols.length}.`); a = { cols: a.cols, sql: `SELECT * FROM (${a.sql}) l ${SETS[op]} SELECT * FROM (${b.sql}) r` }; }
     return a;
   }
-  if (!t.length) stop('Write an expression first.'); const r = whole(); if (at('σ') || at('π') || at('ρ')) stop(`${t[i].s} goes before its table, like σ Dno=5 (EMPLOYEE)`); if (up() === 'OR' || up() === 'AND') stop(`${up()} is only for conditions. Between two tables use ${up() === 'OR' ? '∪' : '∩'}.`);
+  if (!t.length) stop('Write an expression first.'); // the step form: NAME ← expression, one after another. The last step is the answer. NAME(A, B) ← also gives the columns new names
+  const step = () => is('name') && (at('←', 1) || at('(', 1) && t[closing(i + 1) + 1]?.s === '←'); let r;
+  do {
+    while (at(';')) i++; const as = step() ? { name: t[i++].s } : null; if (as) { if (at('(')) { i++; as.cols = columns().map(c => c.name); need(')'); } i++; if (!t[i]) stop(`Write an expression after ${as.name} ←`); }
+    r = whole(); if (as) { if (as.cols && as.cols.length !== r.cols.length) stop(`${as.name} has ${as.cols.length} column names, but the result has ${r.cols.length} columns.`); r = steps[low(as.name)] = { sql: r.sql, cols: r.cols.map((c, k) => ({ name: as.cols ? as.cols[k] : c.name, tables: [low(as.name)] })) }; }
+    if (as && t[i] && !at(')')) continue; if (!step()) break;
+  } while (true);
+  if (at('σ') || at('π') || at('ρ')) stop(`${t[i].s} goes before its table, like σ Dno=5 (EMPLOYEE)`); if (up() === 'OR' || up() === 'AND') stop(`${up()} is only for conditions. Between two tables use ${up() === 'OR' ? '∪' : '∩'}.`);
   if (t[i]) stop(at(')') ? 'There is one ) too many.' : `Something is missing or wrong ${near()}.`);
   return { sql: r.sql, names: r.cols.map(c => c.name) };
 }

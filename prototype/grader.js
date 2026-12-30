@@ -57,7 +57,7 @@ export class Grader {
   async check(task, sql) {
     const mine = await this.attempt(task, sql); if (mine.error) return { ok: false, why: mine.error };
     let why = this.compare(task, mine, await this.model(task));
-    if (!why && task.also) { const other = await this.attempt(task, sql, task.also); why = (other.error || this.compare(task, other, await this.model(task, task.also))) && 'Right for these rows, but wrong when the data changes. Read the question again.'; }
+    if (!why && task.also) { const other = await this.attempt(task, sql, task.also); why = other.error || this.compare(task, other, await this.model(task, task.also)) && 'Right for these rows, but wrong when the data changes. Read the question again.'; }
     return { ok: !why, why: why || '', names: mine.names, rows: mine.rows };
   }
   async model(task, also) { const good = await this.attempt(task, task.answer, also); if (good.error || task.look && !good.state) throw new Error('Broken task: ' + (good.error || task.look)); return good; }

@@ -118,7 +118,7 @@ addEventListener('keyup', e => { if (keys[e.code]?.held) release(e.code); });
 addEventListener('blur', () => { for (const k of Object.values(keys)) k.held = false; });
 $('kb').addEventListener('beforeinput', e => {
   if (e.inputType === 'deleteContentBackward') { tap('Backspace'); term.back(); } else if (e.inputType === 'deleteWordBackward') { tap('Backspace'); term.wipe(); } else if (e.inputType === 'insertLineBreak') { tap('Enter'); term.enter(); }
-  else for (const c of e.data || '') { if (c >= ' ' && c <= '~') { tap(codeOf(c)); term.type(c); } }
+  else for (const c of (e.data || '').replace(/[‘’]/g, "'").replace(/[“”]/g, '"').replace(/—/g, '--').replace(/–/g, '-')) { if (c >= ' ' && c <= '~') { tap(codeOf(c)); term.type(c); } }
   e.preventDefault();
 });
 $('kb').addEventListener('input', () => { $('kb').value = ''; });

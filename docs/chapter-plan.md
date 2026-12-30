@@ -1,6 +1,8 @@
 # Chapter plan: one boss for each chapter
 
-A plan only. Nothing here is in the game yet. It also works as short study notes: every level says what to know, then gives one question with its answer.
+Chapters 6, 7, 8, 9 and 14 are in the game (`prototype/levels.js` and `prototype/chapter*.js`), compared with the slides one by one. The boss fights are not. This page also works as short study notes: every level says what to know, then gives one question with its answer.
+
+Chapter 7 has more levels in the game than here, because the slides have more to say: 7.4 NOT EXISTS twice, 7.9 Recursive queries, 7.11 Updating views, and Assertions and Triggers are two levels.
 
 - [The boss fight](#the-boss-fight)
 - [Chapter 6: Basic SQL](#chapter-6-basic-sql)
@@ -8,7 +10,7 @@ A plan only. Nothing here is in the game yet. It also works as short study notes
 - [Chapter 8: Relational algebra](#chapter-8-relational-algebra)
 - [Chapter 9: Diagram to tables](#chapter-9-diagram-to-tables)
 - [Chapter 14: Normalization](#chapter-14-normalization)
-- [Order to build and to study](#order-to-build-and-to-study)
+- [Order to study](#order-to-study)
 - [Mistakes in the slides](#mistakes-in-the-slides)
 
 ## The boss fight
@@ -462,20 +464,18 @@ Remember it like this:
 
 **Answer:** the lossless join.
 
-## Order to build and to study
+## Order to study
 
-1. **Chapter 7.** The game can already check SQL, so this is ready to build. It also has the most to practise.
+1. **Chapter 7.** The most to practise.
 2. **Chapter 14.** Few rules, all exercises look alike.
-3. **Chapter 9.** Short. Uses the same "write the tables" answer box as Chapter 14.
-4. **Chapter 8.** Easiest after SQL, because every symbol is something you know. Needs its own symbol buttons.
+3. **Chapter 9.** Short. You write tables in the same way as in Chapter 14.
+4. **Chapter 8.** Easiest after SQL, because every symbol is something you know.
 
 The slides do not say what is on the final. If your teacher gave a list, follow the list instead.
 
-Do not wait for the game: study from this page now.
-
 ## Mistakes in the slides
 
-Do not learn these. The game will use the right version.
+Do not learn these. The game uses the right version.
 
 - **7-16:** the column is `Dnum`, not `Dno`, and one bracket is missing. Also, nobody in the data works on all projects of department 5, so the result is empty.
 - **7-17:** the brackets do not match.
@@ -486,5 +486,6 @@ Do not learn these. The game will use the right version.
 - **7-39:** a bracket is missing after `AS`, the column is `Super_ssn`, and the second SELECT has its two columns the wrong way round. It must be `S.SupSsn, E.Ssn`.
 - **8-44:** `R.D.S.D` must be `R.D = S.D`.
 - **8-46:** it says five operations but lists six.
+- **8-67:** Q1 misses a closing bracket. Q6 writes `ρ Ssn` to rename a column, but slide 8-20 uses that form for the name of the relation. The game accepts it.
 - **9-13:** `Plocation` is underlined in PROJECT. Only `Pnumber` is the key.
 - **14-36:** says prime means part of the primary key. Slide 14-32 has the full rule: part of any candidate key.
