@@ -33,6 +33,20 @@ The gun is our own: a small cable gun, plugged into the computer. It gets its po
 | 9 Diagram to tables | The String Keeper | Tied by strings to boxes and diamonds, like the diagram | Done |
 | 14 Normalization | Cracked Face | Final boss. Each shot breaks off a piece, like splitting a bad table | Done |
 
+### The fight with Jake (prototype)
+
+Only on the `fight-boss-prototype` branch. These rules are for Jake; the other bosses get their own.
+
+1. You pass the Chapter 6 test. The lamp goes off, and everything changes in the dark.
+2. The lamp comes on. Jake sits across from you at a round green table with a revolver in the middle.
+3. You and Jake play rock, paper, scissors. A draw is played again.
+4. The winner spins the gun.
+5. The gun stops on Jake: you use it. You get a question with four answers and 30 seconds. Right: you hit him. Wrong or too late: you miss.
+6. The gun stops on you: Jake uses it. Same kind of question. Right: you are safe. Wrong or too late: he hits you.
+7. Three hits and you win. Three hits on you and you die.
+
+Still open: rock, paper, scissors before every spin, or only once at the start.
+
 ### The look, from real screenshots
 
 Seen on the [Godot showcase page](https://godotengine.org/article/godot-showcase-buckshot-roulette/) for Buckshot Roulette and s.p.l.i.t. We take the mood and the technique, never the Dealer's face, the table or the shotgun.
