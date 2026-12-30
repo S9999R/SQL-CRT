@@ -1,12 +1,14 @@
 # Room prototype
 
-The SQL-CRT game so far. You walk in, Jake tells you to sit, and you pick a chapter. Chapter 6 is playable:
+The SQL-CRT game so far. You walk in, Jake tells you to sit, and you pick a chapter. Chapters 6, 7, 8, 9 and 14 are playable:
 each sub-level is explained and then practised, and finishing all of them unlocks the chapter test.
-In the test every wrong command is a shock and the third one kills you. The other chapters are listed only.
+In the test every wrong answer is a shock and the third one kills you.
 
-- `levels.js`: the lessons, tasks and answers
+- `levels.js`: the format of lessons and tasks, and Chapter 6. `chapter7.js`, `chapter8.js`, `chapter9.js`, `chapter14.js`: the other chapters
 - `lesson.js`: the flow (explain, practise, test, shock, death) and saved progress (in the browser)
 - `grader.js`: runs the player's SQL in PostgreSQL and compares results, not text
+- `algebra.js`: turns relational algebra into SQL, so any correct expression passes
+- `answers.js`: checks letter answers and written tables
 - `errors.js`: turns database errors into plain words
 - `main.js`, `man.js`, `terminal.js`, `sound.js`: room, Jake, screen, sounds
 
@@ -19,9 +21,9 @@ Serve this folder over HTTP and open it (opening the file directly will not load
     pip install bpy==5.3.1
     python art/build_scene.py --out prototype/assets --samples 32
 
-Checks: `node test/levels.check.mjs` (every task and answer) and `node test/room.check.mjs [screenshot-folder]` (plays the game in a browser, needs Playwright)
+Checks: `node test/levels.check.mjs` (every task and answer), `node test/algebra.check.mjs`, and in a browser with Playwright `node test/room.check.mjs [screenshot-folder]` (Chapter 6, death, phone) and `node test/chapters.check.mjs [screenshot-folder] [7,8,9,14] [phone]` (plays whole chapters)
 
 Add `--only man,computer` to re-bake just those textures, or `--preview shot.png` for a quick still.
 Jake has two looks: `--look cowboy` (the default, used in the game) and `--look office` (the first design: shirt and tie).
 `--portrait FOLDER` renders design pictures of Jake instead of baking.
-`vendor/` holds three.js 0.188.0 (MIT) , the VT323 font (OFL-1.1) and PGlite 0.6.4 (Apache-2.0 / PostgreSQL licence).
+`vendor/` holds three.js 0.188.0 (MIT), the VT323 font (OFL-1.1), our own symbols font (`art/symbols.py`) and PGlite 0.6.4 (Apache-2.0 / PostgreSQL licence).
