@@ -9,7 +9,7 @@ async function play(name, options, walk, part) {
   const p = await browser.newPage(options); p.setDefaultTimeout(20000); p.on('pageerror', e => errors.push(name + ': ' + e.message)); p.on('console', m => m.type() === 'error' && errors.push(name + ': ' + m.text()));
   const shot = async n => { if (out) await p.screenshot({ path: `${out}/${name}-${n}.png` }); }, is = k => p.evaluate(k => __proto[k], k);
   const says = re => p.waitForFunction(r => new RegExp(r).test(document.querySelector('#say p').textContent), re.source);      // his lines appear letter by letter
-  await p.goto(`http://127.0.0.1:${server.address().port}/`); await p.waitForFunction('window.__proto?.ready'); await p.waitForTimeout(300); await shot('1-hall');
+  await p.goto(`http://127.0.0.1:${server.address().port}/`); await p.waitForFunction('window.__proto?.ready'); await p.waitForTimeout(300); assert.equal(await p.evaluate(() => __proto.jake.bent), 347, 'every finger and the thumb bends around the device'); await shot('1-hall');
   assert.equal(await p.isVisible('#computer'), !!options.hasTouch, 'only phones get the computer notice');
   if (options.hasTouch) { await shot('0-notice'); await p.tap('text=Play on phone anyway'); assert.ok(await p.isHidden('#computer')); }
   await p.click('#enter');
