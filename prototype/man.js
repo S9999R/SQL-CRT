@@ -3,12 +3,13 @@ import * as THREE from 'three';
 const YAW = THREE.MathUtils.degToRad(-20);                       // how he was turned in Blender
 const UP = new THREE.Vector3(0, 1, 0), FWD = new THREE.Vector3(Math.sin(YAW), 0, Math.cos(YAW)), LEFT = new THREE.Vector3(Math.cos(YAW), 0, -Math.sin(YAW));
 const q = () => new THREE.Quaternion(), rot = (axis, a) => q().setFromAxisAngle(axis, a), ease = t => t * t * (3 - 2 * t);
+export const RAISE = 0.4, WAVE = 0.34;                            // his goodbye, in seconds: the arm comes up, then one swing to a side
 
 export class Jake {
   constructor(root) {
     root.updateMatrixWorld(true); this.b = {};
     root.traverse(o => { if (o.isBone) { const w = o.getWorldQuaternion(q()); this.b[o.name] = { o, rest: o.quaternion.clone(), w, inv: w.clone().invert(), at: o.getWorldPosition(new THREE.Vector3()) }; } });
-    this.point = 0; this.yaw = 0; this.pitch = 0; this.until = 0; this.held = false; this.out = 0; this.pressed = -9; this.device = this.makeDevice(); this.lit = false; this.glow = 0; this.eye = this.makeEye(); this.bye = false; this.wave = 0; this.target = new THREE.Vector3(0, 1, 0);
+    this.point = 0; this.yaw = 0; this.pitch = 0; this.until = 0; this.held = false; this.out = 0; this.pressed = -9; this.device = this.makeDevice(); this.lit = false; this.glow = 0; this.eye = this.makeEye(); this.bye = false; this.byeAt = 0; this.wave = 0; this.target = new THREE.Vector3(0, 1, 0);
   }
   set(name, r) { const b = this.b[name]; b.o.quaternion.copy(b.rest).multiply(b.inv).multiply(r).multiply(b.w); }   // r is a turn in room axes
   // the shock device: a small box with a red button, kept inside the jacket
@@ -30,6 +31,8 @@ export class Jake {
   }
   // the test is over, or starts again
   calmDown() { this.lit = this.bye = false; }
+  goodbye() { this.bye = true; this.byeAt = performance.now(); }
+  get waves() { return this.bye ? Math.max(0, (performance.now() - this.byeAt) / 1000 - RAISE) / WAVE : 0; }          // how many times his hand has gone to one side
   hold(on) { this.held = on; if (on) this.until = 0; }
   press() { this.pressed = this.now; }
   gesture(now, seconds, target) { this.until = now + seconds; this.target = target; }
@@ -61,9 +64,9 @@ export class Jake {
     const Ru = q().slerp(q().setFromUnitVectors(E.clone().sub(S).normalize(), upper), p).premultiply(rot(FWD, -0.010 * br));
     const Rf = q().slerp(q().setFromUnitVectors(W.clone().sub(E).normalize(), fore), p);
     // or raise it, open hand towards you, and wave goodbye
-    this.wave = Math.max(0, Math.min(1, this.wave + (this.bye ? dt : -dt) / 0.8)); const w = ease(this.wave), side = Math.sin(now * 7.5) * w, down = W.clone().sub(E).normalize();
+    this.wave = Math.max(0, Math.min(1, this.bye ? (performance.now() - this.byeAt) / 1000 / RAISE : this.wave - dt / 0.8)); const w = ease(this.wave), swing = this.waves * Math.PI, side = Math.sin(swing) * w, down = W.clone().sub(E).normalize();
     Ru.slerp(q().setFromUnitVectors(E.clone().sub(S).normalize(), dir(-0.62, -0.62, 0.30)), w);
     Rf.slerp(rot(FWD, 0.30 * side).multiply(q().setFromUnitVectors(down, dir(-0.18, 0.95, 0.22))), w);
-    this.set('upperR', Ru); this.set('foreR', Ru.clone().invert().multiply(Rf)); this.set('handR', rot(LEFT, 0.12 * beat * p).multiply(rot(FWD, 0.18 * Math.sin(now * 7.5 - 0.9) * w)));
+    this.set('upperR', Ru); this.set('foreR', Ru.clone().invert().multiply(Rf)); this.set('handR', rot(LEFT, 0.12 * beat * p).multiply(rot(FWD, 0.18 * Math.sin(swing - 0.9) * w)));
   }
 }

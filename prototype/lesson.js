@@ -2,6 +2,7 @@
 // In the test each wrong command is a shock, and the third one kills you.
 import { Grader } from './grader.js';
 import { wrap } from './terminal.js';
+import { RAISE, WAVE } from './man.js';
 const LIVES = 3, CODE = 'OPENTESTS', wait = ms => new Promise(r => setTimeout(r, ms));
 
 export class Lesson {
@@ -60,8 +61,8 @@ export class Lesson {
     const { ui } = this, last = ++this.strikes === LIVES; this.busy = ui.term.busy = true; ui.term.head[0] = this.title; ui.term.dirty = true;
     await wait(1100); if (turn !== this.turn) return; ui.go('jake'); await wait(900); if (turn !== this.turn) return;
     if (this.strikes === 2) { ui.jake().lit = true; ui.sound.eye(); await wait(1300); if (turn !== this.turn) return; }          // his right eye lights up and stays lit
-    if (last) { ui.jake().bye = true; await wait(2600); if (turn !== this.turn) return; }                                       // he waves goodbye
-    ui.jake().press(); await wait(180); ui.zap(last ? 1.6 : 0.8); await wait(last ? 1500 : 1000); if (turn !== this.turn) return;
+    if (last) { ui.jake().goodbye(); await wait((RAISE + 2 * WAVE) * 1000 - 180); if (turn !== this.turn) return; }              // he waves goodbye: the shock starts with the third wave and ends with the fifth
+    ui.jake().press(); await wait(180); ui.zap(last ? 3 * WAVE : 0.8); await wait(last ? 3 * WAVE * 1000 : 1000); if (turn !== this.turn) return;
     if (last) return ui.die();
     this.busy = ui.term.busy = false; ui.say(this.strikes === 1 ? 'That is one. Two left. Your command is still there. Fix it.' : 'That is two. One more and you are dead. Fix it.', { 'To the screen': () => ui.go('screen') }, null);
   }
