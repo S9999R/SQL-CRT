@@ -1,32 +1,37 @@
-"""Design models of three entities, in a rough PlayStation 1 look. They are not in the game.
+"""Design models of five entities, one boss for each chapter, in a rough PlayStation 1 look. They are not in the game.
 
-Run:  python art/entities.py --who screen|crack|operator --out DIR      then: node art/entities_sheet.mjs DIR PAGE_DIR
+Run:  python art/entities.py --who screen|operator|chalk|string|crack --out DIR      then: node art/entities_sheet.mjs DIR PAGE_DIR
 Needs `bpy`. Metres, Z up, the figure faces -Y with its left at +X. Writes small pictures with a clear background.
 """
 import bpy, bmesh, math, random, argparse, json, os
 import numpy as np
 from mathutils import Vector, Matrix
-ap = argparse.ArgumentParser(); ap.add_argument('--who', required=True, choices=('screen', 'crack', 'operator')); ap.add_argument('--out', required=True); ap.add_argument('--samples', type=int, default=48)
+ap = argparse.ArgumentParser(); ap.add_argument('--who', required=True, choices=('screen', 'operator', 'chalk', 'string', 'crack')); ap.add_argument('--out', required=True); ap.add_argument('--samples', type=int, default=48); ap.add_argument('--only', help='make just this picture')
 A = ap.parse_args(); OUT = os.path.join(os.path.abspath(A.out), A.who); os.makedirs(OUT, exist_ok=True)
-scene = None; M = {}
+scene = None; M = {}; DIM = 1                  # DIM: how much light the clothes throw back; in the dark picture only head and hands show
 
 # ---- materials: noise read on a coarse grid, so the surface has visible texels; no shine
 def srgb(h): return [((int(h[i:i + 2], 16) / 255 + .055) / 1.055) ** 2.4 for i in (0, 2, 4)]
+CLOTH = 'suit pants shirt tie shoe robe trim coat flap boot vest slacks apron'.split()
 def mat(name, hexa, dirt=.45, texel=.011, scale=9, streak=(1, 1, 1)):
     m = bpy.data.materials.new(name); m.use_nodes = True; n, l = m.node_tree.nodes, m.node_tree.links; b = n['Principled BSDF']; b.inputs['Roughness'].default_value = 1; b.inputs['Specular IOR Level'].default_value = 0
-    c = srgb(hexa); g = n.new('ShaderNodeNewGeometry'); s = n.new('ShaderNodeVectorMath'); s.operation = 'SNAP'; s.inputs[1].default_value = (texel,) * 3; l.new(g.outputs['Position'], s.inputs[0])
+    c = [x * (DIM if name in CLOTH else 1) for x in srgb(hexa)]; g = n.new('ShaderNodeNewGeometry'); s = n.new('ShaderNodeVectorMath'); s.operation = 'SNAP'; s.inputs[1].default_value = (texel,) * 3; l.new(g.outputs['Position'], s.inputs[0])
     k = n.new('ShaderNodeVectorMath'); k.operation = 'MULTIPLY'; k.inputs[1].default_value = streak; l.new(s.outputs[0], k.inputs[0])
     big = n.new('ShaderNodeTexNoise'); big.inputs['Scale'].default_value = scale; big.inputs['Detail'].default_value = 3; l.new(k.outputs[0], big.inputs['Vector'])
     grit = n.new('ShaderNodeTexWhiteNoise'); l.new(s.outputs[0], grit.inputs['Vector']); mix = n.new('ShaderNodeMath'); mix.operation = 'MULTIPLY_ADD'; mix.inputs[1].default_value = .16; l.new(grit.outputs['Value'], mix.inputs[0]); l.new(big.outputs[0], mix.inputs[2])
     r = n.new('ShaderNodeValToRGB'); e = r.color_ramp.elements; e[0].position = .40; e[1].position = .74; e[0].color = (*[x * (1 - dirt) for x in c], 1); e[1].color = (*c, 1); l.new(mix.outputs[0], r.inputs[0])
     ao = n.new('ShaderNodeAmbientOcclusion'); ao.samples = 12; ao.inputs['Distance'].default_value = .11; pw = n.new('ShaderNodeMath'); pw.operation = 'POWER'; pw.inputs[1].default_value = 1.9; l.new(ao.outputs['AO'], pw.inputs[0])
     xyz = n.new('ShaderNodeSeparateXYZ'); l.new(s.outputs[0], xyz.inputs[0]); low = n.new('ShaderNodeMapRange'); low.inputs[2].default_value = .75; low.inputs[3].default_value = .38; low.inputs[4].default_value = 1; l.new(xyz.outputs[2], low.inputs[0])
-    mu = n.new('ShaderNodeMath'); mu.operation = 'MULTIPLY'; l.new(pw.outputs[0], mu.inputs[0]); l.new(low.outputs[0], mu.inputs[1]); sc = n.new('ShaderNodeVectorMath'); sc.operation = 'SCALE'; l.new(r.outputs[0], sc.inputs[0]); l.new(mu.outputs[0], sc.inputs[3]); l.new(sc.outputs[0], b.inputs['Base Color']); return m
+    mu = n.new('ShaderNodeMath'); mu.operation = 'MULTIPLY'; l.new(pw.outputs[0], mu.inputs[0]); l.new(low.outputs[0], mu.inputs[1])
+    st = n.new('ShaderNodeTexNoise'); st.inputs['Scale'].default_value = 4.2; st.inputs['Detail'].default_value = 7; st.inputs['Roughness'].default_value = .72; l.new(k.outputs[0], st.inputs['Vector']); sr = n.new('ShaderNodeMapRange'); sr.inputs[1].default_value = .43; sr.inputs[2].default_value = .55; sr.inputs[3].default_value = .34; l.new(st.outputs[0], sr.inputs[0])
+    m2 = n.new('ShaderNodeMath'); m2.operation = 'MULTIPLY'; l.new(mu.outputs[0], m2.inputs[0]); l.new(sr.outputs[0], m2.inputs[1]); mu = m2; sc = n.new('ShaderNodeVectorMath'); sc.operation = 'SCALE'; l.new(r.outputs[0], sc.inputs[0]); l.new(mu.outputs[0], sc.inputs[3]); l.new(sc.outputs[0], b.inputs['Base Color']); return m
 def glow(name, hexa, power):
-    m = bpy.data.materials.new(name); m.use_nodes = True; b = m.node_tree.nodes['Principled BSDF']; b.inputs['Base Color'].default_value = (0, 0, 0, 1); b.inputs['Emission Color'].default_value = (*srgb(hexa), 1); b.inputs['Emission Strength'].default_value = power; return m
-def picture(name, px, power):                       # px: rows from the top, sRGB 0..1
+    m = bpy.data.materials.new(name); m.use_nodes = True; b = m.node_tree.nodes['Principled BSDF']; b.inputs['Base Color'].default_value = (0, 0, 0, 1); b.inputs['Roughness'].default_value = 1; b.inputs['Specular IOR Level'].default_value = 0; b.inputs['Emission Color'].default_value = (*srgb(hexa), 1); b.inputs['Emission Strength'].default_value = power; return m
+def picture(name, px, power, lit=False):            # px: rows from the top, sRGB 0..1; lit: a painted surface that needs a lamp
     h, w, _ = px.shape; im = bpy.data.images.new(name, w, h); im.pixels = np.dstack([px[::-1], np.ones((h, w))]).ravel().tolist(); im.pack()
-    m = glow(name, '000000', power); n = m.node_tree.nodes; t = n.new('ShaderNodeTexImage'); t.image = im; t.interpolation = 'Closest'; m.node_tree.links.new(t.outputs[0], n['Principled BSDF'].inputs['Emission Color']); return m
+    m = glow(name, '000000', power); n = m.node_tree.nodes; t = n.new('ShaderNodeTexImage'); t.image = im; t.interpolation = 'Closest'; m.node_tree.links.new(t.outputs[0], n['Principled BSDF'].inputs['Emission Color'])
+    if lit: m.node_tree.links.new(t.outputs[0], n['Principled BSDF'].inputs['Base Color']); n['Principled BSDF'].inputs['Roughness'].default_value = 1; n['Principled BSDF'].inputs['Specular IOR Level'].default_value = 0
+    return m
 
 # ---- shapes
 def finish(bm, material, smooth=0, uv=None):
@@ -75,19 +80,30 @@ def patch(f, rows, material): loft([[f(a + (b - a) * t, z, off) for t in (0, .25
 def ribbon(f, pts, wide, off, material):             # a jagged line on a surface: pts (angle, z, width 0..1)
     loft([[f(a - wide * w, z, off), f(a + wide * w, z, off)] for a, z, w in pts], material, closed=False)
 
-def arm(sx, up, S, l1, l2, radii, material, n=7):    # -> wrist, finger direction, thumb side, palm side
+POSE = {                                             # +1 is its left hand
+    'screen': {1: ((.38, -.62, -.68), (-.02, -.90, .44), (-.10, -.62, .78), (0, -.8, -.6)), -1: ((-.90, -.10, -.42), (.42, -.06, .90), (.30, -.10, .95), (1, 0, -.2))},                    # reaches for you, and holds its own head
+    'operator': {1: ((.55, -.36, -.75), (.10, -.52, .85), (0, -.18, 1), (0, -1, -.1)), -1: ((-.42, -.20, -.88), (.68, -.68, .26), (.92, -.10, .10), (0, 1, -.1))},                          # one glove up: stop. The other on the gauges
+    'chalk': {1: ((.80, -.34, -.50), (.02, -.42, .90), (-.30, -.25, .92), (-.5, -.85, 0)), -1: ((-.45, -.40, -.80), (-.05, -.66, .75), (-.10, -.30, .95), (0, -1, -.2))},                      # writes in the air
+    'crack': {1: ((.50, -.48, -.72), (-.84, -.34, .44), (-.10, .04, 1), (0, 1, 0)), -1: ((-.55, -.38, -.74), (-.10, -.55, .83), (-.10, -.20, .97), (0, -1, -.2))},                            # one finger where a mouth would be: quiet
+}
+def arm(sx, up, S, l1, l2, radii, material, n=7, way=None):    # -> wrist, finger direction, thumb side, palm side
     S = Vector((sx * S[0], S[1], S[2]))
     d1, d2 = (Vector((.93, 0, .36)), Vector((.72, -.10, .69))) if up else (Vector((.17, .03, -.98)), Vector((.05, -.20, -.98)))
-    d1, d2 = (Vector((sx * d.x, d.y, d.z)).normalized() for d in (d1, d2)); E = S + d1 * l1; W = E + d2 * l2; r = radii
+    if up == 2: d1, d2 = (Vector((.50, -.34, -.80)), Vector((.02, -.50, .86))) if sx > 0 else (Vector((.62, -.30, -.72)), Vector((-.16, -.62, .77)))
+    if way: d1, d2 = map(Vector, way)
+    own = POSE.get(A.who, {}).get(sx) if up == 2 and not way else None
+    if own: d1, d2 = map(Vector, own[:2]); side = sx
+    d1, d2 = (Vector(((1 if own else sx) * d.x, d.y, d.z)).normalized() for d in (d1, d2)); E = S + d1 * l1; W = E + d2 * l2; r = radii
     tube([Vector((S.x * .42, S.y, S.z + (.085 if not up else .055))), Vector((S.x * .86, S.y, S.z + (.028 if not up else .02))), S + d1 * .07, S + d1 * l1 * .6, E - d1 * .03, E + d2 * .04, E + d2 * l2 * .6, W], [r[0] * .45, r[0] * .86, r[0], r[1], r[2], r[2], r[3], r[4]], material, n, up=(0, 0, 1) if up else (0, 1, 0))
+    if own: h = Vector(own[2]).normalized(); palm = Vector(own[3]); palm = (palm - h * palm.dot(h)).normalized(); th = h.cross(palm).normalized(); return W, h, th if th.dot(Vector((-side, 0, 0)) if abs(palm.x) < .8 else Vector((0, -1, 0))) > 0 else -th, palm
     palm = Vector((0, -1, 0)) if up else Vector((-sx, 0, 0)); palm = (palm - d2 * palm.dot(d2)).normalized(); thumb = (Vector((-sx, 0, 0)) if up else Vector((0, -1, 0))); thumb = (thumb - d2 * thumb.dot(d2) - palm * thumb.dot(palm)).normalized()
     return W, d2, thumb, palm
-def hand(W, d, th, pa, material, size=1, finger=1, thick=1, curl=.5, tips=None):
+def hand(W, d, th, pa, material, size=1, finger=1, thick=1, curl=.5, tips=None, curls=None):
     q = lambda k, w, t: [W + d * k * size + th * a * w * size + pa * b * t * size for a, b in ((-1, -1), (1, -1), (1, 1), (-1, 1))]
     loft([q(-.02, .024, .020), q(.02, .034, .020), q(.092, .042, .016)], material)
     for i, k in enumerate((.92, 1.05, 1, .82)):
         p = W + d * .088 * size + th * (.031 - i * .0207) * size; ln = .088 * k * finger * size; r = .0105 * thick * size; pts = [p]; ang = .12
-        for part in (.42, .33, .25): ang += curl * .55; pts.append(pts[-1] + (d * math.cos(ang) + pa * math.sin(ang) + th * (.10 - i * .07)).normalized() * ln * part)
+        for part in (.42, .33, .25): ang += (curls[i] if curls else curl) * .55; pts.append(pts[-1] + (d * math.cos(ang) + pa * math.sin(ang) + th * (.10 - i * .07)).normalized() * ln * part)
         tube(pts[:3], [r, r, r * .85], material, 3); tube(pts[2:], [r * .85, r * .45], tips or material, 3)
     p = W + d * .025 * size + th * .030 * size; tube([p, p + (d * .7 + th * .8 + pa * .2).normalized() * .042 * size, p + (d * .7 + th * .8 + pa * .2).normalized() * .042 * size + (d + th * .15 + pa * .3).normalized() * .034 * size * finger], [.0135 * thick * size, .0115 * thick * size, .006 * size], material, 4, smooth=0)
 def shoe(x, material, L=.27, w=.045, h=.075):
@@ -125,7 +141,7 @@ def screen(up):
     for i in range(7):                               # the neck is only cables
         a = 2 * math.pi * i / 7; tube([X @ Vector((.055 * math.sin(a), .03 - .055 * math.cos(a), -.17)), (.052 * math.sin(a + .5), .02 - .050 * math.cos(a + .5), 1.675), (.036 * math.sin(a + .8), .028 - .034 * math.cos(a + .8), 1.60)], .013, 'red' if i in (1, 4) else 'wire', 5)
     for x0, x1, z, m in ((-.10, -.13, 1.16, 'wire'), (-.03, -.02, .92, 'wire'), (.04, .07, 1.28, 'red'), (.10, .10, 1.02, 'wire')): tube(bend([X @ Vector((x0, .195, -.03)), (x0 * 1.1, .275, 1.76), (x1, .20, 1.50), (x1 * 1.1, .150, z + .12), (x1, .155, z)]), .0105, m, 5); box((x1, .155, z - .018), (.024, .018, .045), 'dark')
-    return dict(face=((0, -.05, 1.85), 1.50, -28, 4), detail=((0, .08, 1.74), 1.9, 142, 10), mood=(0, 0, 1.76), away=2.15, top=2.10)
+    return dict(face=((0, -.05, 1.85), 1.50, -28, 4), detail=((0, .08, 1.74), 1.9, 142, 10), mood=(0, 0, 1.79), away=2.25, top=2.10)
 
 # ---- 2. a porcelain head with no eyes and no mouth, one crack, and fingers that are too long
 def crack(up):
@@ -138,7 +154,7 @@ def crack(up):
     skin([(1.055, .150, .122, .02), (1.095, .150, .122, .02)], 'trim', N); loft([[f(a, 1.56, .012) for a in range(16, 345, 25)], [Vector((.118 * math.sin(math.radians(a)), .048 - .108 * math.cos(math.radians(a)), 1.695 - .060 * math.cos(math.radians(a)))) for a in range(16, 345, 25)]], 'robe', closed=False)
     for sx in (-1, 1): patch(f, [(1.585, sx * 40, sx * 100, .016), (1.50, sx * 34, sx * 96, .020), (1.42, sx * 48, sx * 88, .016)], 'trim')
     for sx in (-1, 1):
-        W, d, th, pa = arm(sx, up, (.170, .035, 1.485), .31, .30, (.066, .050, .046, .054, .070), 'robe'); tube([W - d * .012, W + d * .014], .073, 'trim', 7, caps=(False, True)); tube([W, W + d * .05], .022, 'bone', 5); hand(W + d * .045, d, th, pa, 'bone', 1.05, 3.0, .82, .42, 'nail')
+        W, d, th, pa = arm(sx, up, (.170, .035, 1.485), .31, .30, (.066, .050, .046, .054, .070), 'robe'); tube([W - d * .012, W + d * .014], .073, 'trim', 7, caps=(False, True)); tube([W, W + d * .05], .022, 'bone', 5); hush = up == 2 and sx > 0; hand(W + d * .045, d, th, pa, 'bone', 1.05, 3.0, .82, .42, 'nail', (.06, 2.6, 2.7, 2.8) if hush else None)
     tube([(0, .05, 1.56), (0, .035, 1.72)], .044, 'bone', 7)
     H = [(1.655, .030, .034, -.030), (1.668, .050, .056, -.020), (1.700, .069, .078, -.004), (1.750, .087, .096, .010), (1.810, .099, .107, .018), (1.870, .104, .111, .022), (1.930, .099, .107, .026), (1.975, .080, .088, .030), (2.005, .050, .056, .032), (2.016, .018, .020, .032)]; g = solid(H)
     nose = lambda a, z: .021 * math.exp(-(a / 9) ** 2 - ((z - 1.795) / .032) ** 2) - .015 * (math.exp(-((a - 27) / 13) ** 2 - ((z - 1.835) / .022) ** 2) + math.exp(-((a + 27) / 13) ** 2 - ((z - 1.835) / .022) ** 2)); s = lambda a, z, off=0: g(a, z, off + nose((a + 180) % 360 - 180, z)); K = 24
@@ -147,7 +163,7 @@ def crack(up):
     twigs = [[(17, 1.930, .4), (29, 1.938, .35), (38, 1.930, .3), (52, 1.940, .1)], [(24, 1.884, .4), (40, 1.882, .4), (51, 1.866, .3), (64, 1.870, .25), (78, 1.856, .1)], [(22, 1.862, .4), (9, 1.868, .35), (-3, 1.858, .25), (-14, 1.864, .1)], [(21, 1.812, .4), (33, 1.800, .3), (41, 1.782, .1)], [(16, 1.764, .4), (3, 1.754, .3), (-8, 1.760, .1)], [(11, 1.716, .3), (24, 1.706, .1)]]
     for line in [main, *twigs]: dense = [tuple(a[k] + (b[k] - a[k]) * t for k in range(3)) for a, b in zip(line, line[1:]) for t in (0, .5)] + [line[-1]]; ribbon(s, dense, 4.4, .003, 'dark'); ribbon(s, dense, 1.5, .0045, 'heat')
     face([s(a, z, .004) for a, z in ((18, 1.866), (30, 1.878), (43, 1.868), (45, 1.842), (34, 1.818), (22, 1.826))], 'dark'); face([s(a, z, .0055) for a, z in ((29, 1.852), (35, 1.853), (36, 1.842), (30, 1.838))], 'ember')         # a piece is missing where an eye would be
-    return dict(face=((0, 0, 1.83), 1.15, 20, 2), detail=((.24, -.03, .72), 1.35, 32, 6), mood=(0, 0, 1.68), away=1.75, top=2.02)
+    return dict(face=((0, 0, 1.83), 1.15, 20, 2), detail=((.24, -.03, .72), 1.35, 32, 6), mood=(0, 0, 1.73), away=2.12, top=2.02)
 
 # ---- 3. a welded metal mask with one round window, and hoses down into a long coat
 def operator(up):
@@ -155,7 +171,7 @@ def operator(up):
     fog = np.clip(.62 - .38 * r + .14 * rnd.random((n, n)) - .12 * v, 0, 1); px = np.dstack([fog * 1.05, fog * .74, fog * .26])
     for c, a, w_, top in ((-.46, 1.1, .085, -.35), (-.10, 2.3, .11, -.62), (.34, .2, .09, -.20)): px[(abs(u - c - .13 * np.sin(v * 5 + a)) < w_ * (.45 + .55 * np.clip((v - top) * 1.6, 0, 1))) & (v > top)] *= .16      # something long moves in there
     eye = np.hypot((u - .16) / 1.35, v + .28); px[eye < .20] = (.93, .86, .60); px[eye < .085] = (.05, .03, .02); px[(r > .93)] *= .25; px[(abs(u + v * .8 + .62) < .05) & (r < .9)] += .16
-    M.update(coat=mat('coat', '3f3d2c', .6, streak=(1, 1, .3)), flap=mat('flap', '2f2d20', .55, streak=(1, 1, .3)), iron=mat('iron', '5f5b50', .65, scale=11), rust=mat('rust', '5f3822', .65, scale=12), hose=mat('hose', '26251f', .4), ring=mat('ring', '7d6330', .6), glove=mat('glove', '2f2620', .45), boot=mat('boot', '231d18', .4), dial=mat('dial', 'c9bf9d', .2), glass=picture('glass', np.clip(px, 0, 1), 1.15), dark=mat('dark', '14130f', .3), red=glow('red', 'ff3a1a', 2))
+    M.update(coat=mat('coat', '3f3d2c', .6, streak=(1, 1, .3)), flap=mat('flap', '2f2d20', .55, streak=(1, 1, .3)), iron=mat('iron', '5f5b50', .65, scale=11), rust=mat('rust', '5f3822', .65, scale=12), hose=mat('hose', '26251f', .4), ring=mat('ring', '7d6330', .6), glove=mat('glove', '4a3a2c', .5), boot=mat('boot', '231d18', .4), dial=mat('dial', 'c9bf9d', .2), glass=picture('glass', np.clip(px, 0, 1), 1.15), dark=mat('dark', '14130f', .3), red=glow('red', 'ff3a1a', 2))
     for sx in (-1, 1): tube([(sx * .115, .02, .55), (sx * .118, .015, .30), (sx * .118, .03, .08)], [.082, .076, .080], 'boot', 7); shoe(sx * .120, 'boot', .32, .064, .10); tube([(sx * .118, .015, .33), (sx * .118, .015, .29)], .088, 'dark', 7)
     N = 12; rows = [(.30, .285, .215, .02), (.62, .260, .195, .02), (.98, .230, .170, .02), (1.10, .222, .165, .02), (1.35, .262, .178, .02), (1.49, .262, .150, .03), (1.57, .165, .120, .035), (1.60, .110, .100, .035)]; f = skin(rows, 'coat', N, caps=(False, True)); loft([[f(360 * (i + .5) / N, z, -.012) for i in range(N)] for z in (.36, .8)], 'dark')
     patch(f, [(1.50, -4, 14, .010), (1.10, -4, 14, .012), (.62, -5, 14, .012), (.31, -5, 15, .012)], 'flap'); skin([(1.055, .236, .180, .02), (1.105, .236, .180, .02)], 'boot', N); box(f(0, 1.08, .022), (.070, .018, .056), 'ring'); box(f(0, 1.08, .028), (.044, .018, .030), 'boot')
@@ -177,26 +193,128 @@ def operator(up):
         tube(bend([(sx * .085, .135, 1.74), (sx * .115, .250, 1.70), (sx * .110, .300, 1.58), (sx * .070, .275, 1.45)]), .024, 'hose', 7)
     for sx in (-1, 1): tube([(sx * .070, .265, 1.02), (sx * .070, .265, 1.05), (sx * .070, .265, 1.40), (sx * .070, .265, 1.46)], [.045, .066, .066, .030], 'rust', 8, smooth=30)
     for z in (1.12, 1.33): box((0, .262, z), (.285, .150, .026), 'iron')
-    return dict(face=((0, -.06, 1.76), 1.5, 24, 3), detail=((0, .14, 1.46), 2.3, 146, 12), mood=(0, 0, 1.60), away=2.05, top=2.00)
+    return dict(face=((0, -.06, 1.76), 1.5, 24, 3), detail=((0, .14, 1.46), 2.3, 146, 12), mood=(0, 0, 1.63), away=2.34, top=2.00)
+
+# ---- 4. a broken slate for a head; the face is written on it in chalk: sigma, pi and a join
+def chalk(up):
+    rnd = np.random.default_rng(12); w, h = 72, 100; y, x = np.mgrid[0:h, 0:w]; u, v = (x + .5) / w, (y + .5) / h; X0, X1, Z0, Z1 = -.20, .20, -.27, .29
+    def line(pts, r, rough=.35):                     # chalk strokes: distance to each piece, broken up by grain
+        d = np.full((h, w), 9.)
+        for a, b in zip(pts, pts[1:]): ax, ay, bx, by = a[0] * w, a[1] * h, b[0] * w, b[1] * h; q = np.clip(((x - ax) * (bx - ax) + (y - ay) * (by - ay)) / ((bx - ax) ** 2 + (by - ay) ** 2 + 1e-6), 0, 1); d = np.minimum(d, np.hypot(x - ax - q * (bx - ax), y - ay - q * (by - ay)))
+        return (d < r + rnd.normal(0, rough, (h, w))) * 1.
+    ring = lambda cx, cy, rx, ry, a0=0, a1=6.4: [(cx + rx * math.cos(a), cy + ry * math.sin(a)) for a in np.linspace(a0, a1, 22)]
+    soft = lambda a, k: np.mean([np.roll(np.roll(a, i, 1), j, 0) for i in range(-k, k + 1) for j in (-1, 0, 1)], 0)
+    old = sum(line([(.08, z), (.92, z + .02)], .1, .8) * (rnd.random((h, w)) < .34) for z in (.10, .17, .55, .62, .87, .93))      # half wiped writing
+    hole = lambda cx, cy, rx, ry: np.exp(-(((u - cx) / rx) ** 2 + ((v - cy) / ry) ** 2) ** 3)
+    sig = np.maximum(line(ring(.30, .36, .115, .085), 1.9), line([(.27, .272), (.47, .262)], 1.7)); pi = np.maximum.reduce([line([(.54, .285), (.86, .275)], 1.9), line([(.62, .285), (.60, .47)], 1.5), line([(.77, .285), (.79, .52), (.785, .60)], 1.4)]); join = np.maximum.reduce([line([(.24, .68), (.24, .82), (.76, .69), (.76, .83), (.24, .68)], 1.6)])
+    dust = soft(np.maximum.reduce([sig, pi, join]), 6); lum = .060 + .045 * rnd.random((h, w)) + .06 * soft(rnd.random((h, w)) > .6, 3) + .10 * old + .30 * dust
+    lum *= 1 - .85 * np.maximum.reduce([hole(.30, .36, .085, .062), hole(.695, .39, .075, .085)]); lum = np.maximum(lum, .80 * np.maximum.reduce([sig, pi, join]) * (.55 + .5 * rnd.random((h, w))))
+    crackle = np.maximum(line([(.98, .12), (.80, .20), (.74, .27), (.50, .47), (.44, .60), (.20, .74), (.02, .80)], .5, .2), line([(.50, .47), (.62, .58), (.60, .70), (.70, .98)], .3, .2)); lum = np.where(crackle > 0, .012, lum); px = np.clip(np.dstack([lum * .95, lum * 1.02, lum * 1.04]), 0, 1)
+    M.update(coat=mat('coat', '4a5052', .6, streak=(1, 1, .3)), flap=mat('flap', '343a3d', .5, streak=(1, 1, .3)), vest=mat('vest', '3a2f27', .55), shirt=mat('shirt', '84806f', .6), pants=mat('pants', '2c2d2c', .5, streak=(1, 1, .3)), shoe=mat('shoe', '1f1a17', .4), slate=mat('slate', '3b4143', .6), wood=mat('wood', '6b4e33', .6, streak=(1, 1, .2)), hand=mat('hand', '948f82', .55), dust=mat('dust', 'c9c5b6', .35), dark=mat('dark', '101213', .3), face=picture('face', px, .22, True))
+    for sx in (-1, 1): tube([(sx * .070, .04, 1.02), (sx * .078, .015, .80), (sx * .080, -.02, .56), (sx * .080, .02, .30), (sx * .082, .02, .06)], [.070, .064, .048, .050, .052], 'pants', 7); shoe(sx * .084, 'shoe', .30, .042)
+    N = 12; rows = [(.60, .205, .165, .030), (.85, .175, .145, .025), (1.08, .142, .115, .025), (1.30, .160, .118, .020), (1.46, .176, .118, .000), (1.55, .120, .098, -.030), (1.585, .070, .070, -.045)]; f = skin(rows, 'coat', N, caps=(False, True)); loft([[f(360 * (i + .5) / N, z, -.012) for i in range(N)] for z in (.64, .90)], 'dark')
+    patch(f, [(1.55, -34, 34, .008), (1.40, -20, 20, .008), (1.10, -15, 15, .008), (.96, -4, 4, .008)], 'vest'); patch(f, [(1.575, -30, 30, .012), (1.50, -14, 14, .013), (1.40, -3, 3, .012)], 'shirt'); patch(f, [(.96, -2, 2, .006), (.62, -14, 14, .006)], 'dark')
+    for i in range(5): box(f(0, 1.36 - i * .075, .016), (.016, .012, .016), 'wood')
+    for sx in (-1, 1): patch(f, [(1.56, sx * 34, sx * 74, .014), (1.44, sx * 20, sx * 58, .014), (1.30, sx * 17, sx * 40, .012), (1.06, sx * 13, sx * 20, .009)], 'flap'); patch(f, [(.98, sx * 40, sx * 84, .010), (.955, sx * 40, sx * 84, .018), (.82, sx * 40, sx * 84, .012)], 'flap')
+    patch(f, [(1.30, 44, 70, .010), (1.235, 44, 70, .012)], 'flap')
+    for k, z in ((48, .045), (56, .062), (64, .036)): box(f(k, 1.30 + z / 2, .012), (.014, .014, z), 'dust')
+    for sx in (-1, 1):
+        W, d, th, pa = arm(sx, up, (.176, .005, 1.455), .37, .37, (.064, .050, .045, .050, .062), 'coat'); tube([W - d * .055, W + d * .004], [.060, .066], 'dust', 7, caps=(False, True)); tube([W, W + d * .06], .022, 'hand', 5); hand(W + d * .05, d, th, pa, 'hand', 1.12, 1.9, .95, .40, 'dust')
+        if up == 2 and sx > 0:
+            M['spark'] = glow('spark', 'dfeaec', 1.1); tip = W + d * .235 + pa * .045; tube([tip - d * .05 + pa * .01, tip + d * .055 + pa * .02], .0085, 'dust', 5); O = tip + d * .055 + pa * .02; q = lambda a, b: O + Vector((a, 0, b)); [tube([q(*u), q(*v)], .0065, 'spark', 3) for u, v in (((0, 0), (.005, .13)), ((.005, .13), (.18, .005)), ((.18, .005), (.175, .135)), ((.175, .135), (0, 0)))]
+    T = Matrix.Translation((.0, -.085, 1.905)) @ Matrix.Rotation(math.radians(-6), 4, 'Y') @ Matrix.Rotation(math.radians(7), 4, 'X')      # the slate, hung on two easel posts
+    edge = [(-.185, -.215), (-.110, -.262), (.030, -.250), (.125, -.268), (.182, -.190), (.170, -.060), (.196, .060), (.186, .150), (.105, .185), (.090, .262), (-.030, .286), (-.150, .262), (-.196, .160), (-.176, .020), (-.197, -.090)]; ring_ = lambda y, k=1: [T @ Vector((a * k, y, b * k)) for a, b in edge]
+    loft([ring_(-.018, .985), ring_(-.012), ring_(.022), ring_(.030, .97)], 'slate', (False, True)); Ti = T.inverted(); face(ring_(-.0185, .985), 'face', lambda p: (((Ti @ p).x - X0) / (X1 - X0), ((Ti @ p).z - Z0) / (Z1 - Z0)))
+    for sx in (-1, 1): tube([T @ Vector((sx * .060, .046, .20)), T @ Vector((sx * .062, .046, -.26)), (sx * .045, -.045, 1.50)], .017, 'wood', 4)
+    for z in (-.16, .10): box((0, .046, z), (.24, .026, .034), 'wood', T)
+    for a, b, k in ((.215, .235, .042), (.245, .165, .026), (.165, .305, .022)): box((a, -.005, b), (k, .030, k * .8), 'slate', T @ Matrix.Rotation(.0, 4, 'Y'), .6)                        # chips that never fell down
+    return dict(face=((0, -.08, 1.88), 1.45, 16, 1), detail=((.24, -.06, .82), 1.25, 34, 5), mood=(0, -.1, 1.84), away=2.50, top=2.20)
+
+# ---- 5. a head of wound string with a diamond hole, and four arms that pull the threads of a diagram
+def string(up):
+    M.update(twine=mat('twine', '94835a', .55, .008, 14, (1, 1, 2.2)), deep=mat('deep', '4a3f29', .5, .008), coat=mat('coat', '3d3a26', .6, streak=(1, 1, .3)), vest=mat('vest', '4b3a22', .6, streak=(1, 1, .3)), apron=mat('apron', '5d5436', .65, scale=7), pants=mat('pants', '26241b', .5), shoe=mat('shoe', '1c1813', .4), hand=mat('hand', '9a8c68', .55), wood=mat('wood', '8a7448', .6, streak=(1, 1, 3)), dark=mat('dark', '0b0a07', .3), pin=mat('pin', 'b3ab93', .3), red=mat('red', '8a1f16', .3, scale=20))
+    for sx in (-1, 1): tube([(sx * .072, .02, 1.00), (sx * .082, .01, .76), (sx * .090, -.02, .52), (sx * .088, .02, .28), (sx * .092, .02, .06)], [.072, .060, .044, .046, .048], 'pants', 7); shoe(sx * .094, 'shoe', .30, .042)
+    N = 10; rows = [(.90, .150, .115, .02), (1.02, .128, .098, .02), (1.16, .118, .090, .018), (1.34, .150, .104, .012), (1.50, .170, .104, .005), (1.58, .110, .080, .000), (1.61, .060, .058, -.002)]; f = skin(rows, 'vest', N)
+    patch(f, [(1.44, -26, 26, .010), (1.20, -34, 34, .010), (1.02, -46, 46, .012), (.90, -58, 58, .014)], 'apron'); g = solid([(.40, .165, .120, .0), (.62, .165, .122, .008), (.92, .152, .118, .018)]); rag = (.03, -.03, .05, -.04, .02); loft([[g(a, z, .012) + Vector((0, 0, rag[i] if z == .40 else 0)) for i, a in enumerate((-62, -31, 0, 31, 62))] for z in (.40, .62, .915)], 'apron', closed=False)
+    skin([(1.005, .136, .106, .02), (1.030, .136, .106, .02)], 'red', N); [tube([f(sx * 26, 1.44, .012), f(sx * 38, 1.55, .012), f(sx * 60, 1.60, .010)], .010, 'red', 4) for sx in (-1, 1)]
+    for k, z in ((-30, 1.33), (-18, 1.36), (22, 1.30), (34, 1.34)): c = f(k, z, .012); tube([c, c + Vector((.004, -.050, .018))], .0035, 'pin', 3)
+    # the head: rows of thread, each a little tilted, around something black
+    H = [(-.170, .040), (-.150, .066), (-.110, .092), (-.050, .112), (.020, .120), (.085, .112), (.130, .088), (.160, .050), (.170, .015)]; T = Matrix.Translation((0, -.030, 1.850)) @ Matrix.Rotation(math.radians(9), 4, 'Y') @ Matrix.Rotation(math.radians(8), 4, 'X'); R = lambda z: next(a[1] + (b[1] - a[1]) * (z - a[0]) / (b[0] - a[0]) for a, b in zip(H, H[1:]) if a[0] <= z <= b[0]); K = 14; rg = random.Random(6); C = 11
+    zs = np.linspace(-.166, .166, 15); loft([[T @ Vector(((R(z) - .004) * math.sin(2 * math.pi * i / K), -(R(z) - .004) * 1.06 * math.cos(2 * math.pi * i / K), z)) for i in range(K)] for z in zs[::2]], 'deep')
+    gap = lambda a, z: abs(a) / 44 + abs(z - .012) / .098      # the diamond: no thread inside 1
+    for j, z in enumerate(np.linspace(-.150, .150, 15)):
+        tilt, ph = rg.uniform(.004, .018), rg.uniform(0, 6.28); P = []
+        for i in range(C * 2 + 1):
+            a = -180 + 360 * i / (C * 2); zz = max(-.165, min(.165, z + tilt * math.sin(math.radians(a) + ph))); open_ = gap(a, zz) < 1
+            if open_:
+                if len(P) > 1: tube(P, .0125, 'twine' if j % 4 else 'deep', 3, up=(0, 0, 1))
+                P = []; continue
+            q = R(zz) + .004; P.append(T @ Vector((q * math.sin(math.radians(a)), -q * 1.06 * math.cos(math.radians(a)), zz)))
+        if len(P) > 1: tube(P, .0125, 'twine' if j % 4 else 'deep', 3, up=(0, 0, 1))
+    at = lambda a, z, o: T @ Vector(((R(z) + o) * math.sin(math.radians(a)), -(R(z) + o) * 1.06 * math.cos(math.radians(a)), z)); rim = [(0, -.090), (22, -.038), (44, .012), (22, .062), (0, .114), (-22, .062), (-44, .012), (-22, -.038)]; [face([at(0, .012, .006), at(*p, .003), at(*q, .003)], 'dark') for p, q in zip(rim, rim[1:] + rim[:1])]
+    tube([at(a, z, .014) for a, z in ((0, -.092), (23, -.040), (46, .012), (23, .064), (0, .116), (-23, .064), (-46, .012), (-23, -.040), (0, -.092))], .0075, 'red', 4, up=(0, 0, 1))
+    for k in range(4): a = 90 * k + 40; tube([at(a + d, z, .016) for d, z in ((0, -.13), (18, -.05), (30, .04), (44, .13))], .007, 'twine', 3, up=(0, 0, 1))
+    tube([(0, 0, 1.58), (0, -.010, 1.72)], .046, 'twine', 7); [loft([[(.052 * math.cos(2 * math.pi * i / 8), -.004 + .052 * math.sin(2 * math.pi * i / 8), z + k) for i in range(8)] for k in (-.008, .008)], 'deep') for z in (1.615, 1.645, 1.675)]
+    ends = []; ways = {0: ((.52, -.16, -.84), (.20, -.62, .74)), 1: ((.96, -.02, -.10), (.80, -.10, .28)), 2: ((.80, -.28, -.52), (.10, -.66, .60))}
+    for sx in (-1, 1):
+        for low in (0, 1):
+            W, d, th, pa = arm(sx, up, (.166 - .020 * low, .01 + .02 * low, 1.485 - .185 * low), .33, .33, [x * (1 - .12 * low) for x in (.056, .043, .037, .034, .036)], 'coat', 6, ways[int(up)] if low else None); tube([W - d * .02, W + d * .012], .042, 'red', 6); tube([W, W + d * .05], .019, 'hand', 5); hand(W + d * .042, d, th, pa, 'hand', .98, 1.75, .80, .45); ends.append((sx, low, W + d * .20 + pa * .05))
+    def tag(c, kind, k=1):                           # the pieces of a diagram: box, diamond, oval
+        n, pts = Vector((0, -1, 0)), dict(box=((-.062, -.036), (.062, -.036), (.062, .036), (-.062, .036)), diamond=((0, -.056), (.076, 0), (0, .056), (-.076, 0)), oval=[(.058 * math.cos(t), .034 * math.sin(t)) for t in np.linspace(0, 2 * math.pi, 11)[:-1]])[kind]; q = lambda o, m: [Vector(c) + Vector((a * k * m, o, b * k * m)) for a, b in pts]; loft([q(-.008, 1), q(.008, 1)], 'wood'); face(q(-.0095, .74), 'dark'); face(q(-.0105, .62), 'wood')
+    mouth = at(0, -.05, .004); E = {(a, b): c for a, b, c in ends}; thread = lambda a, b, sag=.05, r=.0048: tube(bend([a, (Vector(a) + Vector(b)) / 2 + Vector((0, 0, -sag)), b], 4), r, 'red', 3)
+    for sx in (-1, 1): thread(mouth, E[(sx, 1)], .06)
+    if int(up) == 2:
+        thread(E[(-1, 1)], E[(1, 1)], .10); thread(E[(-1, 0)], E[(-1, 1)], .02); thread(E[(1, 0)], E[(1, 1)], .02); m = (E[(-1, 1)] + E[(1, 1)]) / 2; tag(m + Vector((0, -.01, -.125)), 'diamond', 1.15)
+        for sx, kind in ((-1, 'box'), (1, 'oval')): a = E[(sx, 0)]; b = a + Vector((sx * .10, .02, -.22)); thread(a, b, 0); tag(b, kind, 1.05); thread(a, a + Vector((sx * .10, .15, .55)), 0)
+    else:
+        for sx, kind, kind2 in ((-1, 'box', 'oval'), (1, 'diamond', 'box')): a = E[(sx, 1)]; b = a + Vector((sx * (.015 if not up else -.03), 0, -.26)); c = b + Vector((sx * .02, 0, -.24)); thread(a, b, 0); tag(b, kind); thread(b + Vector((0, 0, -.045)), c, 0); tag(c, kind2, .85)
+    return dict(face=((0, -.05, 1.83), 1.30, 14, 2), detail=((.30, -.12, 1.12), 1.30, 24, 3), mood=(0, -.1, 1.69), away=2.55, top=2.03)
 
 # ---- pictures
 def reset():
-    global scene; bpy.ops.wm.read_factory_settings(use_empty=True); scene = bpy.context.scene; M.clear(); r = scene.render; r.engine = 'CYCLES'; r.film_transparent = True; r.image_settings.color_mode = 'RGBA'; r.resolution_percentage = 100
+    global scene; bpy.ops.wm.read_factory_settings(use_empty=True); scene = bpy.context.scene; M.clear(); r = scene.render; r.engine = 'CYCLES'; r.film_transparent = True; r.image_settings.color_mode = 'RGBA'; r.resolution_percentage = 100; r.threads_mode = 'FIXED'; r.threads = 2
     c = scene.cycles; c.samples = A.samples; c.use_denoising = False; c.max_bounces = 3; c.pixel_filter_type = 'BOX'; r.filter_size = 1; c.filter_width = .01 if hasattr(c, 'filter_width') else 0; scene.view_settings.view_transform = 'Standard'
     scene.world = bpy.data.worlds.new('w'); scene.world.use_nodes = True
 def look(o, to): o.rotation_euler = (Vector(to) - o.location).to_track_quat('-Z', 'Y').to_euler()
 def lamp(at, to, watts, size, col=(1, 1, 1)): d = bpy.data.lights.new('l', 'AREA'); d.energy = watts; d.size = size; d.color = col; o = bpy.data.objects.new('l', d); scene.collection.objects.link(o); o.location = at; look(o, to); return o
+def room():
+    M.update(wall=mat('wall', '1f1d1a', .8, .012, 5), cable=mat('cable', '2c2c2a', .4), prop=mat('prop', '2b2822', .7, .010, 7), hole=mat('hole', '060606', .2)); face([(-3, 1.1, 0), (3, 1.1, 0), (3, 1.1, 3.2), (-3, 1.1, 3.2)], 'wall'); g = random.Random(5); rnd = np.random.default_rng(3); tilt = lambda x, y, z, a: Matrix.Translation((x, y, z)) @ Matrix.Rotation(a, 4, 'Y')
+    def cables(n, lo, hi):
+        for i in range(n): x, z = g.uniform(-2.2, -1.5), g.uniform(lo, hi); e = g.uniform(lo, hi); tube(bend([(x, .75, z), (g.uniform(-.7, .7), .65, min(z, e) - g.uniform(.10, .55)), (g.uniform(1.6, 2.4), .75, e), (3.4, .75, e + .2)], 7), g.uniform(.009, .024), 'cable', 5)
+    if A.who == 'screen':                             # a wall of dead monitors, a few still awake
+        px = np.zeros((14, 18, 3)); px[2::2, 2:15] = (rnd.random((6, 13)) > .45)[..., None] * np.array((.20, .55, .30)); M['on'] = picture('on', px, .55)
+        for x, z, a, on in ((-1.02, 1.42, .05, 1), (-.98, 1.86, -.06, 0), (-.55, 1.50, .03, 0), (-1.0, 2.28, .10, 1), (.62, 2.18, -.10, 0), (1.02, 1.80, .05, 1), (.98, 1.38, -.04, 0), (.60, 1.52, .08, 1), (-.42, 2.24, .04, 0)): X = tilt(x, .85, z, a); box((0, 0, 0), (.40, .30, .36), 'prop', X); q = [X @ Vector(p) for p in ((-.15, -.153, -.10), (.15, -.153, -.10), (.15, -.153, .13), (-.15, -.153, .13))]; face(q, 'on' if on else 'hole', lambda p, X=X: (((X.inverted() @ p).x + .15) / .30, ((X.inverted() @ p).z + .10) / .23))
+        cables(5, 2.0, 2.6)
+    elif A.who == 'operator':                         # pipes, flanges and one warning lamp
+        for x, r_ in ((-1.05, .085), (-.74, .05), (-.58, .035), (.66, .06), (.92, .095), (1.20, .04)): tube([(x, .85, .6), (x, .85, 3)], r_, 'prop', 8); [tube([(x, .85, z - .02), (x, .85, z + .02)], r_ * 1.45, 'prop', 8) for z in (1.34 + x * .2, 1.98 - x * .1)]
+        for z, r_ in ((2.18, .06), (1.44, .035)): tube([(-3, .72, z), (3, .72, z)], r_, 'prop', 8, up=(0, 0, 1))
+        M['lampr'] = glow('lampr', 'ff2a12', 3); box((-.86, .60, 1.92), (.05, .05, .07), 'lampr'); cables(3, 2.0, 2.5)
+    elif A.who == 'chalk':                            # a board full of half wiped work
+        px = np.full((90, 150, 3), .10) + rnd.random((90, 150, 1)) * .05
+        for row in range(6, 86, 9):
+            x = 5 + rnd.integers(0, 12)
+            while x < 142 and rnd.random() > .04: w_ = int(rnd.integers(2, 9)); shape = rnd.random((6, w_)) > .52; px[row:row + 6, x:x + w_][shape] = .34 + .22 * rnd.random(); x += w_ + int(rnd.integers(1, 4))
+        px[30:62, 40:110] = px[30:62, 40:110] * .45 + .07; M['board'] = picture('board', px * .50, .02, True); face([(-1.25, .9, 1.25), (1.25, .9, 1.25), (1.25, .9, 2.45), (-1.25, .9, 2.45)], 'board', lambda p: ((p.x + 1.25) / 2.5, (p.z - 1.25) / 1.2)); [box((0, .88, z), (2.6, .05, .06), 'prop') for z in (1.22, 2.48)]
+    elif A.who == 'string':                           # threads from the ceiling with old diagrams on them
+        for i in range(26):
+            x, y = g.uniform(-1.35, 1.35), g.uniform(.35, .95); z = g.uniform(1.25, 2.15); tube([(x, y, 3), (x + g.uniform(-.05, .05), y, z)], .0045, 'cable' if i % 3 else 'red', 3); X = tilt(x, y, z, g.uniform(-.25, .25) + (math.pi / 4 if i % 3 == 0 else 0)); box((0, 0, 0), (.10, .014, .10) if i % 3 == 0 else (.15, .014, .085), 'prop', X); box((0, -.004, 0), (.075, .014, .075) if i % 3 == 0 else (.12, .014, .058), 'hole', X)
+    else:                                             # older faces, all broken
+        for x, z, a, k in ((-1.0, 2.12, .15, 1), (-.60, 2.22, -.12, .85), (-1.05, 1.66, -.10, .95), (.58, 2.20, .10, .9), (.98, 2.05, -.18, 1.05), (1.06, 1.60, .12, .9), (-.62, 1.74, .22, .8)):
+            X = tilt(x, .98, z, a); n = 14; cut = g.randrange(n); out = [((1 if (i - cut) % n > 2 else .45) * k * .115 * math.sin(2 * math.pi * i / n), (1 if (i - cut) % n > 2 else .45) * k * .165 * math.cos(2 * math.pi * i / n)) for i in range(n)]
+            loft([[X @ Vector((p * m, y, q * m)) for p, q in out] for m, y in ((1, 0), (.92, -.05), (.60, -.085), (.12, -.10))], 'prop'); 
+        cables(3, 2.0, 2.5)
 def shoot(name, w, h, deg, to, dist, elev=0, ortho=None, mood=False):
+    if A.only and A.only != name: return
     a, e = math.radians(deg), math.radians(elev); turn = Matrix.Rotation(a, 3, 'Z'); to = Vector(to); cam = bpy.data.cameras.new('c'); o = bpy.data.objects.new('c', cam); scene.collection.objects.link(o); scene.camera = o
     if ortho: cam.type = 'ORTHO'; cam.ortho_scale = ortho * max(w, h) / h
     else: cam.lens = 62
     o.location = to + turn @ Vector((0, -dist * math.cos(e), dist * math.sin(e))); look(o, to)
-    bg = scene.world.node_tree.nodes['Background'].inputs; bg[0].default_value = (.6, .66, .8, 1); bg[1].default_value = .010 if mood else .30
-    L = [lamp((.10, -.62, to.z + 1.10), (0, 0, to.z - .1), 15, .12, (1, .84, .56)), lamp((-.9, .9, to.z + .4), to, 2.2, .5, (.45, .75, .62))] if mood else [lamp(to + turn @ Vector(p), to, w_ * 1.25, s, c) for p, w_, s, c in (((-1.8, -2.4, 1.7), 95, .8, (1, .93, .82)), ((2.4, -1.6, .2), 26, 1.5, (.75, .85, 1)), ((1.4, 2.2, 1.8), 85, .8, (.85, .92, 1)))]
+    bg = scene.world.node_tree.nodes['Background'].inputs; bg[0].default_value = (.6, .66, .8, 1); bg[1].default_value = .006 if mood else .30
+    L = [lamp((.12, -.80, to.z + 1.10), (0, -.12, to.z), 20, .12, (1, .90, .76)), lamp((.55, -1.9, to.z + .75), (0, -.3, to.z - .22), 95, .10, (1, .88, .74)), lamp((-1.1, -.5, to.z + .7), (-.7, 1, to.z), 7, .2, (1, .85, .7)), lamp((1.5, -.3, to.z + .9), (.9, 1, to.z), 3.5, .2, (1, .85, .7)), lamp((1.0, .75, to.z + .5), to, 5, .3, (.8, .9, 1))] if mood else [lamp(to + turn @ Vector(p), to, w_ * 1.25, s, c) for p, w_, s, c in (((-1.8, -2.4, 1.7), 95, .8, (1, .93, .82)), ((2.4, -1.6, .2), 26, 1.5, (.75, .85, 1)), ((1.4, 2.2, 1.8), 85, .8, (.85, .92, 1)))]
     r = scene.render; r.resolution_x, r.resolution_y, r.filepath = w, h, os.path.join(OUT, name + '.png'); bpy.ops.render.render(write_still=True)
     for x in (*L, o): bpy.data.objects.remove(x)
 build = globals()[A.who]
 reset(); s = build(False); tris = sum(len(p.vertices) - 2 for o in scene.objects if o.type == 'MESH' for p in o.data.polygons); tall = s['top'] + .16; mid = (0, 0, tall / 2 - .07)
-for name, deg in (('front', 0), ('side', 90), ('back', 180)): shoot(name, 240, 480, deg, mid, 6, ortho=tall)
-shoot('face', 290, 400, s['face'][2], Vector(s['face'][0]) - Vector((0, 0, .06)), s['face'][1] * 1.3, s['face'][3]); shoot('detail', 230, 400, s['detail'][2], Vector(s['detail'][0]) - Vector((0, 0, .06)), s['detail'][1] * 1.4, s['detail'][3]); shoot('mood', 330, 400, -10, s['mood'], s['away'] * 1.05, 1, mood=True); bpy.ops.wm.save_as_mainfile(filepath=os.path.join(OUT, A.who + '.blend'), compress=True)
-json.dump(dict(tris=tris, height=round(s['top'], 2)), open(os.path.join(OUT, 'info.json'), 'w')); reset(); build(True); shoot('arms', 460, 480, 0, mid, 6, ortho=tall); print('done', A.who, tris)
+for name, deg in (('front', 0), ('side', 90), ('back', 180)): shoot(name, 150, 300, deg, mid, 6, ortho=tall)
+shoot('face', 160, 280, s['face'][2], Vector(s['face'][0]) - Vector((0, 0, .06)), s['face'][1] * 1.3, s['face'][3]); shoot('detail', 160, 280, s['detail'][2], Vector(s['detail'][0]) - Vector((0, 0, .06)), s['detail'][1] * 1.4, s['detail'][3]); bpy.ops.wm.save_as_mainfile(filepath=os.path.join(OUT, A.who + '.blend'), compress=True)
+json.dump(dict(tris=tris, height=round(s['top'], 2)), open(os.path.join(OUT, 'info.json'), 'w')); reset(); build(True); shoot('arms', 288, 300, 0, mid, 6, ortho=tall); DIM = .07; reset(); build(2); room(); shoot('mood', 426, 280, -8, s['mood'], s['away'], -2, mood=True); print('done', A.who, tris)

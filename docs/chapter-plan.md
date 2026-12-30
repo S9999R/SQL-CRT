@@ -29,8 +29,8 @@ The gun is our own: a small cable gun, plugged into the computer. It gets its po
 | --- | --- | --- | --- |
 | 6 Basic SQL | Screen Head | Your first commands, and the enemy is a screen | Done |
 | 7 Advanced SQL | The Operator | A machine full of hoses, like queries inside queries | Done |
-| 8 Relational algebra | The Chalk Man | A cracked blackboard for a face, with σ π ⋈ on it | New idea |
-| 9 Diagram to tables | The String Keeper | Tied by strings to boxes and diamonds, like the diagram | New idea |
+| 8 Relational algebra | The Chalk Man | A cracked blackboard for a face, with σ π ⋈ on it | Done |
+| 9 Diagram to tables | The String Keeper | Tied by strings to boxes and diamonds, like the diagram | Done |
 | 14 Normalization | Cracked Face | Final boss. Each shot breaks off a piece, like splitting a bad table | Done |
 
 ### The look, from real screenshots
