@@ -42,9 +42,9 @@ Only on the `fight-boss-prototype` branch. These rules are for Jake; the other b
 3. You and Jake play rock, paper, scissors. A draw is played again. This happens before every spin.
 4. The winner spins the gun. Where it stops is luck.
 5. The gun points at Jake: you use it. You get a question and 30 seconds. Right: the camera is already on Jake, so you only press Shoot. Wrong or too late: no shot.
-6. The gun points at you: Jake uses it. You get a question with less time each time: 30, 25, then 20 seconds. Right: you are safe. Wrong or too late: he hits you.
+6. The gun points at you: Jake uses it. You get a question and 30 seconds, every time. Right: you are safe. Wrong or too late: he hits you.
 7. Shot or no shot, the gun goes back on the table, and rock, paper, scissors starts again.
-8. Three hits and you win. Three hits on you and you die.
+8. When Jake has one life left, his right eye turns red, as in the test. Three hits and you win. Three hits on you and you die.
 
 The clock is an old red counter. Only the digit that changes moves. Close to zero the clock grows and shakes, and so do the answer boxes.
 

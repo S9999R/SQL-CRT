@@ -5,7 +5,7 @@ import { Jake, UP, FWD, LEFT } from './man.js';
 import { QUIZ } from './quiz.js';
 import { Countdown } from './countdown.js';
 
-const LIVES = 3, SECONDS = 30, PRESSURE = [30, 25, 20], STOP = Symbol('stopped'), HANDS = ['Rock', 'Paper', 'Scissors'];
+const LIVES = 3, SECONDS = 30, STOP = Symbol('stopped'), HANDS = ['Rock', 'Paper', 'Scissors'];
 const V = (x, y, z) => new THREE.Vector3(x, y, z), ease = t => t * t * (3 - 2 * t), spot = (l, u, f) => V(0, u, 0).addScaledVector(LEFT, l).addScaledVector(FWD, f), way = (l, u, f) => spot(l, u, f).normalize();
 const FLOOR = 0.37, TOP = FLOOR + 0.745, MIDDLE = spot(0, TOP + 0.0245, 0.80);                      // as in art/fight_table.py: Jake sits at the origin, you sit 1.8 m in front of him
 const EYE = spot(0, FLOOR + 1.27, 1.80), CAMERA = { table: { pos: EYE, at: spot(0, 1.27, 0.45), fov: 57, wide: 40 }, jake: { pos: EYE, at: spot(0, 1.23, 0.10), fov: 54, wide: 36 }, gun: { pos: spot(0, FLOOR + 1.42, 1.62), at: spot(0, TOP - 0.02, 0.86), fov: 47, wide: 34 } };
@@ -39,7 +39,7 @@ export class Fight {
   }
   // `again` leaves out the scene at the computer
   start(chapter, again = false) {
-    if (!this.has(chapter)) return false; if (this.on) this.stop(); this.on = true; this.chapter = chapter; this.life = { you: LIVES, jake: LIVES }; this.deck = []; this.asked = 0; document.body.classList.add('fight'); this.ui.enter(chapter);
+    if (!this.has(chapter)) return false; if (this.on) this.stop(); this.on = true; this.chapter = chapter; this.life = { you: LIVES, jake: LIVES }; this.deck = []; document.body.classList.add('fight'); this.ui.enter(chapter);
     this.play(again).catch(e => { if (e === STOP) return; console.warn(e); this.stop(); this.ui.say('The fight could not load. Check your connection and try again from the levels.', { OK: this.ui.quiet }, null); }); return true;
   }
 
@@ -50,10 +50,10 @@ export class Fight {
     await this.wait(0.4); sound.lampOff(); sound.silence(true); ui.light(0); await this.wait(0.8); sound.drag(); await this.wait(1.3); sound.drag(); await Promise.all([loaded, this.wait(1.4)]);
     const { jake } = this; this.angle = 158; this.held = null; this.mix = 0; this.kick = this.sway = 0; this.mine = { ...MINE.away }; this.shape = {}; jake.fingers = {}; jake.nod = 0;
     // he leans back with his arms crossed and looks to his right, until he sees you
-    this.view = CAMERA.jake; ui.jump(this.view); this.inside = true; jake.lean = -0.20; jake.gaze = spot(-2.4, 1.45, 0.9); jake.yaw = -1; for (const s of 'LR') jake.reach[s] = { k: 1, ...POSE.crossed[s] }; this.score();
+    this.view = CAMERA.jake; ui.jump(this.view); this.inside = true; jake.lean = -0.20; jake.glow = 0; jake.gaze = spot(-2.4, 1.45, 0.9); jake.yaw = -1; for (const s of 'LR') jake.reach[s] = { k: 1, ...POSE.crossed[s] }; this.score();
     sound.lampOn(); sound.silence(false); await this.tween(ui.calm ? 0.5 : 0.12, k => ui.light(k)); await this.wait(1.7); jake.gaze = null; await this.wait(1.2);
     this.view = CAMERA.table; await Promise.all([this.tween(0.9, k => { jake.lean = -0.20 + 0.26 * k; }), this.arm('L', POSE.table.L, 0.8), this.arm('R', POSE.table.R, 0.95)]); sound.pat();
-    if (await this.choose('There you are. Now we play for real.', ['Next', 'Skip the rules']) === 0) for (const line of ['Rock, paper, scissors. The winner spins the gun.', 'It points at me: you use it. It points at you: I use it.', `Before each shot there is a question. ${SECONDS} seconds, and less each time it points at you. On your turn, a right answer lets you shoot.`, 'On my turn, a right answer saves you. A wrong answer, and I shoot. Three hits and you are dead. Same for me.']) await this.choose(line, ['Next']);
+    if (await this.choose('There you are. Now we play for real.', ['Next', 'Skip the rules']) === 0) for (const line of ['Rock, paper, scissors. The winner spins the gun.', 'It points at me: you use it. It points at you: I use it.', `Before each shot there is a question. You have ${SECONDS} seconds. On your turn, a right answer lets you shoot.`, 'On my turn, a right answer saves you. A wrong answer, and I shoot. Three hits and you are dead. Same for me.']) await this.choose(line, ['Next']);
     while (this.life.you && this.life.jake) await this.round();
     if (!this.life.you) { await this.tween(1.2, k => { ui.light(1 - k); }); return ui.die(); }
     await this.wait(1.2); sound.lampOff(); sound.silence(true); ui.light(0); await this.wait(1.6); const c = this.chapter; sound.lampOn(); this.stop(); ui.won(c);
@@ -104,14 +104,14 @@ export class Fight {
     const { ui, jake } = this; ui.quiet(); ui.sound.shot(); if (!ui.calm) { ui.flash(); this.spark.visible = true; } this.life[at]--; this.score(); const dead = !this.life[at];
     const kick = this.job(0.45, k => { this.kick = Math.sin(Math.min(1, k * 1.3) * Math.PI) * (1 - k * 0.4); if (k > 0.2) this.spark.visible = false; }).then(() => { this.kick = 0; });
     if (at === 'you') await Promise.all([kick, this.tween(dead ? 0.5 : 1.3, k => ui.hurt(dead ? k : 1 - k))]);
-    else { await Promise.all([kick, this.tween(0.16, k => { jake.lean = 0.06 - 0.34 * k; jake.nod = -0.25 * k; })]); if (dead) { await Promise.all([this.tween(0.9, k => { jake.lean = -0.28 + 0.98 * k; jake.nod = -0.25 + 0.95 * k; })]); ui.sound.shut(); } else await this.tween(0.8, k => { jake.lean = -0.28 + 0.34 * k; jake.nod = -0.25 * (1 - k); }); }
+    else { await Promise.all([kick, this.tween(0.16, k => { jake.lean = 0.06 - 0.34 * k; jake.nod = -0.25 * k; })]); if (dead) { await Promise.all([this.tween(0.9, k => { jake.lean = -0.28 + 0.98 * k; jake.nod = -0.25 + 0.95 * k; })]); ui.sound.shut(); } else { if (jake.lit) ui.sound.eye(); await this.tween(0.8, k => { jake.lean = -0.28 + 0.34 * k; jake.nod = -0.25 * (1 - k); }); } }
     await this.wait(0.4);
   }
 
   // ---- the question: four answers, one clock. True when it is right
   async quiz(you) {
-    if (!this.deck.length) this.deck = this.mixed(QUIZ[this.chapter.name]); const { ui } = this, card = this.deck.pop(), exam = !card.options, seconds = you ? SECONDS : PRESSURE[Math.min(this.asked++, PRESSURE.length - 1)], options = exam ? ['True', 'False'] : this.mixed(card.options), right = exam ? +!card.is : options.indexOf(card.options[0]);
-    const pick = await this.choose(exam ? 'True or false? ' + card.ask : card.ask, options, { grid: 2, seconds, title: you ? 'Your shot' : 'Jake asks' }), good = pick === right; ui.sound[good ? 'right' : 'wrong']();
+    if (!this.deck.length) this.deck = this.mixed(QUIZ[this.chapter.name]); const { ui } = this, card = this.deck.pop(), exam = !card.options, options = exam ? ['True', 'False'] : this.mixed(card.options), right = exam ? +!card.is : options.indexOf(card.options[0]);
+    const pick = await this.choose(exam ? 'True or false? ' + card.ask : card.ask, options, { grid: 2, seconds: SECONDS, title: you ? 'Your shot' : 'Jake asks' }), good = pick === right; ui.sound[good ? 'right' : 'wrong']();
     const b = [...ui.box.children[2].children]; b.forEach((x, i) => { x.disabled = true; if (i === right) x.className = 'right'; else if (i === pick) x.className = 'wrong'; });
     if (good) { await this.wait(1); if (!you) await this.choose('Right. You are safe.', ['Next']); return true; }
     await this.wait(1.4); await this.choose(`${pick < 0 ? 'Too late.' : 'Wrong.'} ${exam ? '' : 'The answer is: ' + card.options[0] + '. '}${card.why} (Slide 6-${card.slide}.)${you ? ' No shot for you.' : ''}`, ['Next']); return false;
@@ -128,7 +128,8 @@ export class Fight {
     });
   }
   key(e) { const n = '1234'.indexOf(e.key); if (n >= 0 && !e.repeat && this.ui.box.classList.contains('quiz')) this.answer?.(n); }
-  score() { const hearts = n => '\u25A0'.repeat(n) + '\u25A1'.repeat(LIVES - n), { lives } = this.ui; lives.hidden = false; lives.setAttribute('aria-label', `You have ${this.life.you} lives, Jake has ${this.life.jake}`); lives.replaceChildren('YOU ', Object.assign(document.createElement('b'), { textContent: hearts(this.life.you) }), 'JAKE ', Object.assign(document.createElement('b'), { textContent: hearts(this.life.jake) })); }
+  score() { this.jake.lit = this.life.jake === 1;      // one life left: his right eye turns red, as in the test
+    const hearts = n => '\u25A0'.repeat(n) + '\u25A1'.repeat(LIVES - n), { lives } = this.ui; lives.hidden = false; lives.setAttribute('aria-label', `You have ${this.life.you} lives, Jake has ${this.life.jake}`); lives.replaceChildren('YOU ', Object.assign(document.createElement('b'), { textContent: hearts(this.life.you) }), 'JAKE ', Object.assign(document.createElement('b'), { textContent: hearts(this.life.jake) })); }
 
   // ---- moving hands
   glide(now, to, seconds) { const from = { at: now.at.clone(), along: now.along.clone(), top: now.top.clone() }; return this.tween(seconds, k => { now.at = from.at.clone().lerp(to.at, k); for (const n of ['along', 'top']) now[n] = from[n].clone().lerp(to[n], k).normalize(); }); }

@@ -125,7 +125,7 @@ const parts = {
     let jake = 3;
     for (const [n, o] of [{ target: 'jake', draw: true }, { target: 'you', win: false }, { target: 'jake', win: false }, { target: 'jake' }].entries()) {
       const q = await round(o); await lives(3, jake); await shot(`question-${n}`); if (n === 1) { await shake(); await shot('shaking'); } await answer(q, 'right'); if (o.target === 'jake') jake--;
-      if (jake) { await settled(); await lives(3, jake); }
+      if (jake) { await settled(); await lives(3, jake); const eye = await p.evaluate(() => { const { jake } = __proto.fight; return [jake.lit, jake.glow > 0, jake.eye.core.visible]; }); assert.deepEqual(eye, Array(3).fill(jake === 1), 'his eye is red with one life left, and only then'); if (jake === 1) await shot('eye'); }
     }
     await p.waitForFunction(() => !__proto.fight.on); await says(/^You win\. Chapter 6 is done\.$/); await expect(['Fight again', 'Levels']);
     const s = await state(); assert.deepEqual([s.on, s.inside, s.view, s.life], [false, false, 'jake', { you: 3, jake: 0 }]); assert.deepEqual(s.fires, ['jake', 'jake', 'jake'], 'three shots, all at Jake');
@@ -182,7 +182,7 @@ const parts = {
     await turn({ target: 'you', card: four, fill: FILL[2] }, 'right', 2, 3);               // key 3
     await turn({ target: 'you', card: exam[0], win: false }, 'right', 2, 3);
     await turn({ target: 'jake', card: four, fill: FILL[3] }, 'right', 2, 2);              // key 4, then Shoot
-    assert.deepEqual(clocks.filter(c => c[0] === 'you').map(c => c[1]), [30, 25, 20, 20, 20], 'the clock gets shorter when the gun points at you');
+    assert.deepEqual(clocks.filter(c => c[0] === 'you').map(c => c[1]), [30, 30, 30, 30, 30], 'the clock is always 30 seconds');
     assert.deepEqual(clocks.filter(c => c[0] === 'jake').map(c => c[1]), [30, 30, 30], 'your own shot always has 30');
     assert.deepEqual((await state()).fires, ['you', 'jake']);
   }],
