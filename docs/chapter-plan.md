@@ -33,6 +33,16 @@ The gun is our own: a small cable gun, plugged into the computer. It gets its po
 | 9 Diagram to tables | The String Keeper | Tied by strings to boxes and diamonds, like the diagram | New idea |
 | 14 Normalization | Cracked Face | Final boss. Each shot breaks off a piece, like splitting a bad table | Done |
 
+### The look, from real screenshots
+
+Seen on the [Godot showcase page](https://godotengine.org/article/godot-showcase-buckshot-roulette/) for Buckshot Roulette and s.p.l.i.t. We take the mood and the technique, never the Dealer's face, the table or the shotgun.
+
+- The boss is mostly hidden. Only the head and the hands come out of the black.
+- Each scene has one colour over everything: dull red, sick green or cold blue.
+- Few colours, with strong dots (dithering) between them.
+- Every surface is stained. Cables hang everywhere.
+- Small bright things show the state, like the green lightning marks for lives. Ours could be lamps on the computer.
+
 ## Chapter 6: Basic SQL
 
 **Big idea:** make tables, then ask them questions with SELECT.
