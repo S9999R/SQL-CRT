@@ -31,7 +31,7 @@ export default [
   [4, 'practice', 2, "π Essn, Pno (WORKS_ON) ÷ π Pnumber (σ Plocation='Houston' (PROJECT));", /Rename Pnumber with/],
   [4, 'practice', 2, "π Essn (WORKS_ON ⋈ Pno=Pnumber σ Plocation='Houston' (PROJECT));", MANY],
   [4, 'test', 0, 'π Essn, Pno (WORKS_ON) ÷ ρ (Essn) (π Ssn (σ Dno=4 (EMPLOYEE)));', true],
-  [4, 'test', 0, 'π Pno (WORKS_ON ⋈ Essn=Ssn σ Dno=4 (EMPLOYEE));', MANY], [4, 'test', 0, 'π Pno, Essn (WORKS_ON) ÷ π Ssn (σ Dno=4 (EMPLOYEE));', /no column Ssn/],
+  [4, 'test', 0, 'π Pno (WORKS_ON ⋈ Essn=Ssn σ Dno=4 (EMPLOYEE));', MANY], [4, 'test', 0, 'π Pno, Essn (WORKS_ON) ÷ π Ssn (σ Dno=4 (EMPLOYEE));', /Rename Ssn with/],
 
   [5, 'practice', 0, 'group max(salary), min(salary) (employee);', true], [5, 'practice', 0, 'ℱ MAXIMUM Salary (EMPLOYEE);', /Show 2 columns/],
   [5, 'practice', 1, 'ℱ COUNT * (σ Dno=5 (EMPLOYEE));', true], [5, 'practice', 1, 'Dno ℱ COUNT Ssn (σ Dno=5 (EMPLOYEE));', /Show 1 column/], [5, 'practice', 1, 'ℱ COUNT Ssn (EMPLOYEE);', /./],

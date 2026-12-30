@@ -1,6 +1,6 @@
 // Turns PostgreSQL's error messages into plain words that say what to change. Unknown ones are passed on as they are.
 const TYPES = 'INT INTEGER CHAR CHARACTER VARCHAR DATE DECIMAL NUMERIC'.split(' ');
-const WORDS = [...TYPES, ...'SELECT DISTINCT FROM WHERE AND NOT NULL LIKE BETWEEN ORDER GROUP HAVING ASC DESC UNION INTERSECT EXCEPT JOIN INNER CREATE TABLE PRIMARY FOREIGN KEY REFERENCES UNIQUE CHECK DEFAULT CASCADE DELETE UPDATE SET INSERT INTO VALUES'.split(' ')];
+const WORDS = [...TYPES, ...'SELECT DISTINCT FROM WHERE AND NOT NULL LIKE BETWEEN ORDER GROUP HAVING ASC DESC UNION INTERSECT EXCEPT JOIN INNER CREATE TABLE PRIMARY FOREIGN KEY REFERENCES UNIQUE CHECK DEFAULT CASCADE DELETE UPDATE SET INSERT INTO VALUES EXISTS CASE WHEN THEN ELSE END WITH RECURSIVE VIEW ALTER DROP COLUMN LEFT RIGHT FULL OUTER NATURAL ON'.split(' ')];
 const CLAUSES = ['FROM', 'WHERE', 'ORDER', 'GROUP', 'UNION'];
 
 function distance(a, b) {                                        // letters to change, add, drop or swap to turn a into b
@@ -28,7 +28,27 @@ export function plain(e, sql, tables, columns) {
   if (m.startsWith('syntax error')) {
     if (prev?.up === 'LIKE' && here && here.s[0] !== "'") return "Text needs quotes: LIKE '%a%'";
     if (['=', '<>', '!='].includes(t[i - 2]?.s) && /^[a-z]\w*$/i.test(prev.s) && !known.includes(prev.up)) return `Text needs quotes, like '${prev.s}'`;
-    const wrong = typo(here) || typo(prev); if (wrong) return wrong;
+    const wrong = typo(here) || typo(prev) || prev?.s === '(' && typo(t[i - 2]); if (wrong) return wrong;
+    const two = `${prev?.up} ${here?.up}`, cases = t.slice(0, i).reduce((n, x) => n + (x.up === 'CASE') - (x.up === 'END'), 0), outer = ['LEFT', 'RIGHT', 'FULL'];
+    if (two === 'END CASE') return 'CASE closes with END only.';
+    if (cases > 0) return !here ? 'CASE is not closed. Add END after the last value.' : here.s === ',' ? 'No commas between the WHEN lines of CASE.' : here.up === 'THEN' && !before('WHEN') ? 'Write WHEN after CASE.' : t.slice(0, i).findLastIndex(x => x.up === 'WHEN') > t.slice(0, i).findLastIndex(x => ['THEN', 'ELSE'].includes(x.up)) ? 'Write THEN between the test and the value.' : `The mistake is in CASE, at ${here.s}. Each line is WHEN test THEN value.`;
+    if (first === 'WITH' || first === 'CREATE' && t[1]?.up === 'VIEW') {
+      if (first === 'CREATE' && (i === 2 || !t[2])) return 'Write CREATE VIEW, then a name, then AS.'; if (first === 'CREATE' && !before('AS') && ['SELECT', '('].includes(here?.up)) return 'Write AS before the SELECT.';
+      if (first === 'WITH' && !before('SELECT')) return 'Write WITH name (column) AS (SELECT ...), then your own SELECT.';
+    }
+    if (first === 'ALTER') {
+      if (t[1]?.up !== 'TABLE') return 'Write ALTER TABLE, then the table name.'; if (here?.up === 'MODIFY') return 'Write ALTER COLUMN, not MODIFY.'; if (!here && has('ADD')) return 'Give the new column a type, like VARCHAR(12).';
+      if (two === 'DEFAULT =') return 'No = after SET DEFAULT. Write the value.'; if (here?.up === 'DEFAULT' && prev?.up !== 'SET') return 'Write SET DEFAULT, then the value.';
+    }
+    if (first === 'DROP' && i === 1) return 'Write DROP TABLE, then the table name.'; if (first === 'CREATE' && i === 1) return 'Write CREATE TABLE or CREATE VIEW, then the name.';
+    if (here?.up === 'SELECT' && ['IN', 'ALL', 'ANY', 'SOME', 'EXISTS', '='].includes(prev?.up)) return 'Put brackets around the inner query.';
+    if (here?.up === 'EXISTS') return 'Write no column before EXISTS: WHERE EXISTS (SELECT ...)'; if (two === 'NOT NULL' || here?.up === 'NULL' && ['=', '<>', '!='].includes(prev?.s)) return 'Write IS NULL or IS NOT NULL.';
+    if (prev?.up === 'IN' && here && here.s !== '(') return `Write IN (SELECT ...), not IN ${here.s}.`;
+    if (here?.up === 'JOIN' && !before('FROM')) return 'JOIN comes after FROM and the first table.'; if (prev?.up === 'OUTER' || here?.up === 'OUTER' || outer.includes(prev?.up)) return 'Write LEFT OUTER JOIN, RIGHT OUTER JOIN or FULL OUTER JOIN.';
+    if (here?.up === 'ON' && before('NATURAL')) return 'NATURAL JOIN takes no ON.';
+    if (before('JOIN') && !before('NATURAL') && !t.slice(t.slice(0, i).findLastIndex(x => x.up === 'JOIN'), i).some(x => x.up === 'ON') && (!here || [...CLAUSES, ')'].includes(here.up))) return `After JOIN and the table write ON and the condition${here?.up === 'WHERE' ? ', not WHERE' : ''}.`;
+    if (['WHERE', 'GROUP', 'HAVING'].includes(here?.up) && (before('GROUP') || before('HAVING')) && prev?.up !== 'GROUP') return 'The order is WHERE, then GROUP BY, then HAVING, then ORDER BY.';
+    if (here?.s === ',' && before('WHERE') && t.slice(i).some(x => x.up === 'IN') && !before('GROUP')) return 'Put both columns in brackets, like (Pno, Hours) IN';
     const depth = t.slice(0, i).reduce((n, x) => n + (x.s === '(') - (x.s === ')'), 0);
     if (first === 'CREATE' && t[1]?.up === 'TABLE' && i === 3) return 'Put ( after the table name.';
     if (first === 'INSERT' && t[1]?.up !== 'INTO') return 'Write INSERT INTO, then the table name.';
@@ -59,7 +79,9 @@ export function plain(e, sql, tables, columns) {
   const like = list => { const k = near(named, list); return k ? ` Did you mean ${k}?` : ''; };
   switch (e.code) {
     case '42601': case '42804':
-      if (/UNION|INTERSECT|EXCEPT/.test(m)) return `Both sides of UNION need the same ${e.code === '42601' ? 'number of columns' : 'kind of columns'}.`;
+      if (m.startsWith('subquery')) return /too many/.test(m) ? 'The inner query shows too many columns. Show only what you compare.' : 'The inner query must show as many columns as the brackets hold.';
+      if (/more column names than/.test(m)) return 'You named more view columns than the SELECT shows.'; if (/argument of/.test(m)) return `${/argument of (\w+)/.exec(m)[1]} needs a condition that is true or false.`; if (/CASE types/.test(m)) return 'All values of CASE need the same type.';
+      if (/UNION|INTERSECT|EXCEPT/.test(m)) return `Both sides of ${/UNION|INTERSECT|EXCEPT/.exec(m)[0]} need the same ${e.code === '42601' ? 'number of columns' : 'kind of columns'}.`;
       if (m.startsWith('INSERT has more')) return /more expressions/.test(m) ? 'You gave more values than there are columns.' : 'You gave fewer values than columns.';
       if (/foreign key/.test(m)) return 'Both columns of a FOREIGN KEY need the same type.'; break;
     case '42704': if (m.startsWith('type')) return typo(here) || typo(prev) || (TYPES.includes(prev?.up) ? `Write the column name first, then its type: ${here.s} ${prev.up}` : `There is no type called ${here?.s || named}.`); break;
@@ -70,11 +92,16 @@ export function plain(e, sql, tables, columns) {
       if (here?.s[0] === '"') return `Use single quotes for text: '${here.s.slice(1, -1)}'`;
       if (first === 'SELECT' && !has('FROM')) return 'FROM is missing. Say which table to read.';
       if (real) return `${real} is not in the table you use here.`;
+      if (/^(count|sum|avg|max|min)$/i.test(col)) return `Write ${col.toUpperCase()} with brackets, like ${col.toUpperCase()}(${/count/i.test(col) ? '*' : 'Salary'}).`;
+      if (before('HAVING') && t.some((x, j) => x.up === col.toUpperCase() && t[j - 1]?.up === 'AS')) return 'HAVING cannot use the new name. Write the function again, like COUNT(*).';
       const k = near(col, columns), word = typo(here); if (k) return `There is no column called ${shown}. Did you mean ${k}?`; if (word) return word;
       return value && (first === 'INSERT' || !['(', ','].includes(prev.up)) ? `Text needs quotes: '${here.s}'` : `There is no column called ${shown}.`;
     }
+    case '42803': return /not allowed in/.test(m) ? 'COUNT, SUM and AVG cannot go in WHERE or ON. Use HAVING.' : /nested/.test(m) ? 'You cannot put COUNT, SUM or MAX inside another one.' : (c => `${c} is not in GROUP BY. Add it there, or remove it here.`)(columns.find(c => c.toLowerCase() === named.split('.').pop()) || named);
+    case '21000': return 'The inner query gives many rows. Use IN, ANY or ALL, not only = or >.';
+    case '2BP01': return 'Something else uses it. Add CASCADE to remove that too.';
     case '42702': return `More than one table has ${named}. Say which one, like E.${columns.find(c => c.toLowerCase() === named) || named}`;
-    case '42883': return m.startsWith('operator') ? 'You compare text with a number. Text needs quotes, numbers do not.' : `There is no function called ${/function (\w+)/.exec(m)?.[1]}.`;
+    case '42883': { const f = /function (\w+)/.exec(m)?.[1]?.toUpperCase(); if (f === 'COUNT') return 'COUNT takes one column or *.'; if (['SUM', 'AVG'].includes(f)) return `${f} works on a column with numbers.`; } return m.startsWith('operator') ? 'You compare text with a number. Text needs quotes, numbers do not.' : `There is no function called ${/function (\w+)/.exec(m)?.[1]}.`;
     case '22P02': case '22007': case '22008': return /date/.test(m) || e.code === '22008' ? "A date looks like '1990-12-31'." : `"${named}" is text, but that column holds a number.`;
     case '22001': return 'That text is too long for the column.';
     case '23502': return `The column ${columns.find(c => c.toLowerCase() === named) || named} cannot be empty.`;
