@@ -4,6 +4,7 @@ import { Sound } from './sound.js';
 import { Terminal } from './terminal.js';
 import { Jake } from './man.js';
 import { CHAPTERS } from './levels.js';
+import { SYMBOLS } from './algebra.js';
 import { Lesson } from './lesson.js';
 
 const $ = id => document.getElementById(id), canvas = $('view');
@@ -88,7 +89,7 @@ new GLTFLoader(manager).load('assets/room.glb', g => {
     fragmentShader: 'varying vec2 u; varying vec3 n,v; uniform float k; void main(){ float f=abs(dot(normalize(n),normalize(v))); gl_FragColor=vec4(vec3(1.,.74,.44)*k*.030*u.y*u.y*f*f,1.); }',
   })); cone.position.set(0.22, 1.40, -0.45); cone.userData.fx = true; scene.add(cone);
 });
-manager.onLoad = async () => { try { await document.fonts.load('32px VT323'); } catch { /* falls back to monospace */ } term.dirty = true; ready = true; $('load').remove(); $('title').hidden = $('enter').hidden = false; $('enter').focus(); if (phone) $('computer').showModal(); };
+manager.onLoad = async () => { try { await Promise.all([document.fonts.load('32px VT323'), document.fonts.load('32px Symbols', 'σ')]); } catch { /* falls back to monospace */ } term.dirty = true; ready = true; $('load').remove(); $('title').hidden = $('enter').hidden = false; $('enter').focus(); if (phone) $('computer').showModal(); };
 
 // ---- typing: real keys, taps on the 3D keys, and phone keyboards all end up here
 const CODE = { ' ': 'Space', '-': 'Minus', '_': 'Minus', '=': 'Equal', '+': 'Equal', ',': 'Comma', '<': 'Comma', '.': 'Period', '>': 'Period', '/': 'Slash', '?': 'Slash', ';': 'Semicolon', ':': 'Semicolon', "'": 'Quote', '"': 'Quote', '[': 'BracketLeft', ']': 'BracketRight', '\\': 'Backslash', '`': 'Backquote', '!': 'Digit1', '@': 'Digit2', '#': 'Digit3', '$': 'Digit4', '%': 'Digit5', '^': 'Digit6', '&': 'Digit7', '*': 'Digit8', '(': 'Digit9', ')': 'Digit0' };
@@ -192,6 +193,7 @@ $('again').onclick = () => { $('dead').close(); sound.silence(false); lesson.beg
 $('giveup').onclick = () => { $('dead').close(); sound.silence(false); lesson.leave(); toggleMenu(true); quiet(); };
 addEventListener('click', () => { if (sound.ctx) sound.start(); });        // a phone pauses sound after a call or an app switch; any tap brings it back
 for (const b of $('move').children) { b.onpointerdown = e => e.preventDefault(); b.onclick = () => { tap(b.value); term.move(b.value); }; }      // phone keyboards have no arrows; keep theirs open
+for (const [s, word] of Object.entries(SYMBOLS)) { const b = document.createElement('button'); b.textContent = s; b.title = word === 'natural join' ? word : `${word} (or type the word)`; b.setAttribute('aria-label', word); b.onpointerdown = e => e.preventDefault(); b.onclick = () => { if (lesson.busy) return; tap('KeyX'); term.type(s + ' '); }; $('symbols').append(b); }
 $('mute').onclick = () => { sound.start(); sound.setMuted(!sound.muted); $('mute').textContent = 'Sound: ' + (sound.muted ? 'off' : 'on'); };
 
 // ---- walking in: [seconds, position, looking at]
@@ -246,7 +248,7 @@ let zapped = 0, zapFor = 1;
 function zap(seconds) { zapped = 1; zapFor = seconds; sound.zap(seconds); }
 function frame(ms) {
   requestAnimationFrame(frame); const t = ms / 1000, dt = Math.min(0.05, t - last); last = t; now += dt; if (!ready) return;
-  aim(dt); if (term.draw(now)) glassTex.needsUpdate = true; glass.uniforms.time.value = calm ? 0 : now;
+  aim(dt); $('symbols').hidden = view !== 'screen' || term.kind !== 'algebra'; if (term.draw(now)) glassTex.needsUpdate = true; glass.uniforms.time.value = calm ? 0 : now;
   stutter(); zapped = Math.max(0, zapped - dt / zapFor); const jolt = calm ? 0 : zapped;
   post.material.uniforms.zap.value = jolt; light.lamp.value = 1.25 * lamp * (1 - 0.5 * jolt); light.crt.value = 1.7 + 2 * jolt + (calm ? 0 : 0.05 * Math.sin(now * 11));
   for (const k of Object.values(keys)) { const to = k.held ? 1 : 0; if (k.down !== to) { k.down += Math.sign(to - k.down) * Math.min(Math.abs(to - k.down), dt * 22); k.o.position.copy(k.y).addScaledVector(k.n, -0.0042 * k.down); } }

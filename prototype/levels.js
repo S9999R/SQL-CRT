@@ -3,6 +3,15 @@
 //   practice  tasks to do right after it, with no shocks        test   its questions in the chapter test
 // A task: `ask`, `tables` (columns to show), `answer` (one right command). `look` is a query that shows what a change did,
 // `table` is a table to create, `probes` are commands tried on it, each with what to say if it behaves wrongly.
+// `also` is SQL that adds rows: the answer must be right for those too, so a lucky guess does not pass.
+// Tasks that are not SQL have a `kind`:
+//   algebra  `answer` is relational algebra, checked by running it
+//   pick     `pick` are up to 5 options, `answer` is the letter, `no` says why each other letter is wrong
+//   schema   `answer` is tables like  WORKS_ON(Essn* FK, Pno* FK, Hours)  with * for the key. `or` lists other right answers. `free`: names and FK do not matter
+import { CHAPTER7 } from './chapter7.js';
+import { CHAPTER8 } from './chapter8.js';
+import { CHAPTER9 } from './chapter9.js';
+import { CHAPTER14 } from './chapter14.js';
 export const CHAPTERS = [
   { name: 'Chapter 6', topic: 'Basic SQL', levels: [
     { name: 'Create a table', show: `CREATE TABLE DEPARTMENT
@@ -106,8 +115,5 @@ WHERE  Lname = 'Brown';`,
         { ask: 'Delete every row in WORKS_ON with fewer than 10 hours.', tables: 'WORKS_ON(Essn, Pno, Hours)', look: 'SELECT * FROM WORKS_ON', answer: 'DELETE FROM WORKS_ON WHERE Hours < 10' }],
       hint: 'Write the WHERE first in your head. Without it, UPDATE and DELETE hit every row.' },
   ] },
-  { name: 'Chapter 7', topic: 'Advanced SQL', levels: ['NULL and unknown', 'Queries inside queries', 'EXISTS and NOT EXISTS', 'Types of JOIN', 'COUNT, SUM and AVG', 'GROUP BY and HAVING', 'WITH, CASE, recursion', 'Views', 'ALTER and DROP', 'Assertions and triggers'] },
-  { name: 'Chapter 8', topic: 'Relational algebra', levels: ['Select, project, rename', 'Union and difference', 'Product and join', 'Division', 'Totals and groups', 'Outer joins'] },
-  { name: 'Chapter 9', topic: 'Diagram to tables', levels: ['Entities', 'Weak entities', '1:1 and 1:N links', 'M:N links', 'Many values, many links', 'Ship tracking'] },
-  { name: 'Chapter 14', topic: 'Normalization', levels: ['Bad tables', 'Dependencies', 'First normal form', 'Second normal form', 'Third normal form'] },
+  CHAPTER7, CHAPTER8, CHAPTER9, CHAPTER14,
 ];

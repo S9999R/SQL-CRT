@@ -1,6 +1,7 @@
 // Runs the player's SQL in a real PostgreSQL (PGlite) and compares what it did with what the right answer does.
 // It never compares text, so any correct way of writing a command is accepted.
 import { plain } from './errors.js';
+import { toSQL } from './algebra.js';
 const COMPANY = `
 CREATE TABLE DEPARTMENT(Dname VARCHAR(15) NOT NULL UNIQUE,Dnumber INT PRIMARY KEY,Mgr_ssn CHAR(9) NOT NULL,Mgr_start_date DATE);
 CREATE TABLE EMPLOYEE(Fname VARCHAR(15) NOT NULL,Minit CHAR,Lname VARCHAR(15) NOT NULL,Ssn CHAR(9) PRIMARY KEY,Bdate DATE,Address VARCHAR(30),Sex CHAR,Salary DECIMAL(10,2),Super_ssn CHAR(9),Dno INT NOT NULL);
@@ -28,6 +29,7 @@ ALTER TABLE WORKS_ON ADD FOREIGN KEY(Essn) REFERENCES EMPLOYEE(Ssn), ADD FOREIGN
 ALTER TABLE DEPENDENT ADD FOREIGN KEY(Essn) REFERENCES EMPLOYEE(Ssn);`;
 
 const TABLES = [...COMPANY.matchAll(/CREATE TABLE (\w+)/g)].map(x => x[1]), COLUMNS = [...new Set([...COMPANY.matchAll(/(\w+) (?:VARCHAR|INT|CHAR|DATE|DECIMAL)\b/g)].map(x => x[1]))];
+const SHAPE = Object.fromEntries([...COMPANY.matchAll(/CREATE TABLE (\w+)\((.*)\);/g)].map(([, t, c]) => [t, [...c.matchAll(/(?:^|,)(\w+) (?:VARCHAR|INT|CHAR|DATE|DECIMAL)/g)].map(x => x[1])]));      // { EMPLOYEE: ['Fname', ...] }
 const text = (v, type) => v === null ? 'NULL' : v instanceof Date ? v.toISOString().slice(0, 10) : type === 1700 ? String(Number(v)) : String(v).trimEnd();
 const orders = n => n > 3 ? [[...Array(n).keys()]] : n < 2 ? [[0]] : orders(n - 1).flatMap(o => [...Array(n).keys()].map(i => [...o.slice(0, i), n - 1, ...o.slice(i)]));
 
@@ -35,13 +37,16 @@ export class Grader {
   constructor(pg) { this.pg = pg; }
   // A fresh company database, so nothing the player did before can matter.
   // ponytail: a query that never ends would freeze the page; run PGlite in a worker if players ever hit that.
-  async attempt(task, sql) {
-    const { pg } = this; await pg.exec('ROLLBACK'); await pg.exec('DISCARD ALL'); await pg.exec('DROP SCHEMA IF EXISTS public CASCADE; CREATE SCHEMA public;' + COMPANY);
+  async attempt(task, sql, also = '') {
+    const { pg } = this; await pg.exec('ROLLBACK'); await pg.exec('DISCARD ALL'); await pg.exec('DROP SCHEMA IF EXISTS public CASCADE; CREATE SCHEMA public;' + COMPANY + also);
+    if (/\bRECURSIVE\b[^]*\bUNION\s+ALL\b/i.test(sql)) return { error: 'Use UNION, not UNION ALL. With ALL it could repeat for ever.' };
+    let names; if (task.kind === 'algebra') { try { ({ sql, names } = toSQL(sql, SHAPE)); } catch (e) { return { error: e.message }; } }
     if (task.table) await pg.exec(`DROP TABLE ${task.table} CASCADE`);
     const read = r => ({ names: r.fields.map(f => f.name), rows: r.rows.map(row => row.map((v, i) => text(v, r.fields[i].dataTypeID))) }), query = async q => read((await pg.exec(q, { rowMode: 'array' })).at(-1));
-    let out; try { out = await query(sql); } catch (e) { return { error: plain(e, sql, TABLES, COLUMNS) }; }
+    let out; try { out = await query(sql); } catch (e) { return { error: names ? e.code === '42883' ? 'You compare or count text and numbers together. Text needs quotes, numbers do not.' : 'Both sides need the same kind of values.' : plain(e, sql, TABLES, COLUMNS) }; }
+    if (names) out.names = names;
     await pg.exec('ROLLBACK');                                   // in case a transaction was left open
-    if (task.look) out.state = (await query(task.look)).rows;
+    if (task.look) try { const r = await query(task.look); out.state = [r.names, ...r.rows]; } catch { out.state = null; }                                    // it looks for something that was never made
     if (task.table) {
       out.columns = (await query(`SELECT a.attname, format_type(a.atttypid, a.atttypmod), a.attnotnull FROM pg_attribute a JOIN pg_class c ON c.oid = a.attrelid WHERE c.relname = '${task.table.toLowerCase()}' AND c.relkind = 'r' AND c.relnamespace = 'public'::regnamespace AND a.attnum > 0`)).rows;
       out.probes = []; if (out.columns.length) for (const [q] of task.probes || []) { let r; try { r = JSON.stringify((await query(q)).rows); } catch { r = 'refused'; } out.probes.push(r); }
@@ -51,10 +56,12 @@ export class Grader {
   // -> { ok, why, names, rows }
   async check(task, sql) {
     const mine = await this.attempt(task, sql); if (mine.error) return { ok: false, why: mine.error };
-    const good = await this.attempt(task, task.answer); if (good.error) throw new Error('Broken task: ' + good.error);
-    const why = task.table ? this.table(task, mine, good) : task.look ? this.same(mine.state, good.state, true) && 'It ran, but the table is not what I asked for.' : this.result(task, mine, good);
+    let why = this.compare(task, mine, await this.model(task));
+    if (!why && task.also) { const other = await this.attempt(task, sql, task.also); why = (other.error || this.compare(task, other, await this.model(task, task.also))) && 'Right for these rows, but wrong when the data changes. Read the question again.'; }
     return { ok: !why, why: why || '', names: mine.names, rows: mine.rows };
   }
+  async model(task, also) { const good = await this.attempt(task, task.answer, also); if (good.error || task.look && !good.state) throw new Error('Broken task: ' + (good.error || task.look)); return good; }
+  compare(task, mine, good) { return task.table ? this.table(task, mine, good) : task.look ? !mine.state ? 'It ran, but it did not make what I asked for.' : this.same(mine.state, good.state, true) && 'It ran, but the result is not what I asked for.' : this.result(task, mine, good); }
   same(a, b, any) { const s = x => { const l = x.map(r => JSON.stringify(r)); return (any ? l.sort() : l).join(); }; return s(a) !== s(b); }      // true when they differ
   result(task, mine, good) {
     const n = good.names.length; if (!mine.names.length) return 'That does not show any rows. Use SELECT.';

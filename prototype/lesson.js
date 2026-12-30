@@ -1,7 +1,8 @@
 // The course: Jake explains, you practise with no risk, and once every sub-level of a chapter is done he tests you.
 // In the test each wrong command is a shock, and the third one kills you.
 import { Grader } from './grader.js';
-import { wrap } from './terminal.js';
+import { judge } from './answers.js';
+import { sheet } from './terminal.js';
 import { RAISE, WAVE } from './man.js';
 const LIVES = 3, CODE = 'OPENTESTS', wait = ms => new Promise(r => setTimeout(r, ms));
 
@@ -29,9 +30,9 @@ export class Lesson {
   }
   practice() {
     const { ui, level } = this, first = !Object.keys(this.saved.done).length && !this.step; this.mode = 'practice'; this.show(level.practice[this.step], `${this.number}.${this.i + 1}  YOUR TURN` + (level.practice.length > 1 ? `  ${this.step + 1}/${level.practice.length}` : ''));
-    if (first) ui.say('Your turn. Type the command on the computer. End it with a semicolon, then press Enter. Mistakes are fine here: the command stays, so you only fix the wrong part.', { 'To the screen': () => ui.go('screen') }); else ui.go('screen');
+    if (first) ui.say((this.task.kind === 'pick' ? 'Your turn. Type the letter of the right answer, then press Enter.' : 'Your turn. Type the command on the computer. End it with a semicolon, then press Enter.') + ' Mistakes are fine here: the command stays, so you only fix the wrong part.', { 'To the screen': () => ui.go('screen') }); else ui.go('screen');
   }
-  show(task, title) { this.task = task; this.ui.term.load([title, ...wrap(task.ask), ...wrap(task.tables || ''), '-'.repeat(41)], []); }
+  show(task, title) { this.task = task; this.ui.term.load([title, ...sheet(task), '-'.repeat(41)], [], task.kind, task.pick?.length); }
   finish() { const d = this.saved.done[this.chapter.name] ||= []; if (!d.includes(this.i)) d.push(this.i); this.mode = 'done'; this.save(); this.next(); }
   next() {
     const { ui, chapter } = this, i = [...chapter.levels.keys()].map(k => (this.i + 1 + k) % chapter.levels.length).find(k => !this.isDone(chapter, k)); ui.go('seat');
@@ -76,9 +77,9 @@ export class Lesson {
     const { term, sound } = this.ui, turn = this.turn;
     if (this.mode !== 'practice' && this.mode !== 'test') return term.note(this.mode === 'explain' ? 'Click Jake and pick "Try it" first.' : 'Click Jake to go on.');
     this.busy = term.busy = true; term.dirty = true; let r;
-    try { const grader = await this.warm(); r = await grader.check(this.task, sql); } catch (e) { console.warn(e); if (turn !== this.turn) return; this.busy = term.busy = false; return term.note('The computer is stuck. That did not count. Try again, or reload the page.'); }
+    try { r = judge(this.task, sql) || await (await this.warm()).check(this.task, sql); } catch (e) { console.warn(e); if (turn !== this.turn) return; this.busy = term.busy = false; return term.note('The computer is stuck. That did not count. Try again, or reload the page.'); }
     if (turn !== this.turn) return; this.busy = term.busy = false;
-    term.note(r.ok ? 'CORRECT.' : 'WRONG. ' + r.why, r.names, r.rows);
+    term.note(r.ok ? 'CORRECT.' : r.more ? r.why : 'WRONG. ' + r.why, r.names, r.rows); if (r.more) return;
     if (!r.ok) { if (this.mode === 'test') return this.strike(turn); return sound.wrong(); }
     sound.right(); this.busy = term.busy = true; await wait(1100); if (turn !== this.turn) return; this.busy = term.busy = false;
     if (this.mode === 'practice') return ++this.step < this.level.practice.length ? this.practice() : this.finish();

@@ -1,11 +1,20 @@
-// Checks every task with the real SQL engine: right answers pass, wrong ones do not. Run: node test/levels.check.mjs
-import assert from 'assert/strict'; import { PGlite } from '../prototype/vendor/pglite/index.js'; import { Grader } from '../prototype/grader.js'; import { CHAPTERS } from '../prototype/levels.js'; import { COLS, wrap } from '../prototype/terminal.js';
-const g = new Grader(new PGlite()), levels = CHAPTERS.flatMap(c => c.levels).filter(l => l.show), L = (n, kind, i = 0) => levels[n - 1][kind][i];
-const ok = async (t, sql) => { const r = await g.check(t, sql); assert.ok(r.ok, `${sql}\n  refused: ${r.why}`); }, no = async (t, sql, why) => { const r = await g.check(t, sql); assert.ok(!r.ok, 'accepted: ' + sql); assert.match(r.why, why); };
-for (const l of levels) {
-  assert.ok(l.show.split('\n').length <= 10 && l.show.split('\n').every(x => x.length <= COLS), 'example fits the screen: ' + l.name);
-  for (const t of [...l.practice, ...l.test]) { await ok(t, t.answer + ';'); await no(t, 'SELECT 1;', /./); assert.ok(wrap(t.ask).length + wrap(t.tables || '').length <= 8, 'question fits: ' + t.ask); }
+// Checks every task: right answers pass, wrong ones do not, and it all fits on the screen. Run: node test/levels.check.mjs [chapter number]
+import assert from 'assert/strict'; import { PGlite } from '../prototype/vendor/pglite/index.js'; import { Grader } from '../prototype/grader.js'; import { CHAPTERS } from '../prototype/levels.js'; import { judge } from '../prototype/answers.js'; import { COLS, sheet, wrap } from '../prototype/terminal.js';
+const g = new Grader(new PGlite()), only = process.argv[2], levels = CHAPTERS[0].levels, L = (n, kind, i = 0) => levels[n - 1][kind][i];
+const check = async (t, a) => judge(t, a) || await g.check(t, a);
+const ok = async (t, sql) => { const r = await check(t, sql); assert.ok(r.ok, `${sql}\n  refused: ${r.why}`); }, no = async (t, sql, why) => { const r = await check(t, sql); assert.ok(!r.ok, 'accepted: ' + sql); assert.match(r.why, why); };
+for (const c of CHAPTERS) if (!only || c.name === 'Chapter ' + only) {
+  for (const l of c.levels) if (l.show) {
+    const at = `${c.name}, ${l.name}: `; assert.ok(l.show.split('\n').length <= 10 && l.show.split('\n').every(x => x.length <= COLS), at + 'the example does not fit the screen');
+    assert.ok(l.explain.length && l.explain.every(x => x.length <= 190) && l.hint.length <= 190, at + 'Jake says too much at once'); assert.ok(l.practice.length && l.test.length, at + 'needs practice and test');
+    for (const t of [...l.practice, ...l.test]) {
+      assert.ok(sheet(t).length <= (t.kind ? 10 : 8), at + 'the question is too long: ' + t.ask); await ok(t, t.answer + (t.kind === 'pick' ? '' : ';')); for (const a of t.or || []) await ok(t, a + ';'); await no(t, 'SELECT 1;', /./);
+      if (t.kind === 'pick') t.pick.forEach((_, i) => { const a = 'ABCDE'[i]; if (a !== t.answer) { assert.ok(t.no?.[a], at + `say why ${a} is wrong: ${t.ask}`); assert.ok(wrap('WRONG. ' + t.no[a]).length <= 13 - sheet(t).length && wrap('WRONG. ' + t.no[a]).length <= 3, at + 'the reason is too long: ' + t.no[a]); } });
+    }
+  }
+  const n = c.name.split(' ')[1]; if (n !== '6') for (const [level, kind, i, answer, want] of (await import(`./cases/chapter${n}.mjs`)).default) { const t = c.levels[level - 1][kind][i]; if (want === true) await ok(t, answer); else await no(t, answer, want); }
 }
+if (only && only !== '6') { console.log(`levels check passed for chapter ${only}`); process.exit(); }
 // other correct ways of writing it
 await ok(L(1, 'practice'), 'create table dept_locations (dlocation character varying(15) not null, dnumber integer not null);');
 await ok(L(2, 'practice'), 'CREATE TABLE DEPARTMENT (Dname VARCHAR(15) NOT NULL, Dnumber INT NOT NULL, CHECK (0 < Dnumber), PRIMARY KEY (Dnumber), UNIQUE (Dname));');
