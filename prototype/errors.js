@@ -13,7 +13,7 @@ function distance(a, b) {                                        // letters to c
 }
 export function near(word, list) {
   const w = word.toUpperCase(); if (w.length < 3) return; const best = list.map(k => [distance(w, k.toUpperCase()), k]).sort((a, b) => a[0] - b[0])[0];
-  return best[0] && best[0] <= (w.length > 5 ? 2 : 1) ? best[1] : undefined;
+  return best?.[0] && best[0] <= (w.length > 5 ? 2 : 1) ? best[1] : undefined;
 }
 
 // e: the error; tables and columns: the names that exist in the company database

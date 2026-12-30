@@ -31,7 +31,7 @@ export function toSQL(text, tables) {
     return hits.length ? hits[0] : stop(`There is no column ${ref.table ? ref.table + '.' : ''}${ref.name} at this step.`);
   };
   const column = () => { const a = name('a column'); if (!at('.')) return { name: a }; i++; return { table: a, name: name('a column') }; };
-  const columns = () => { const out = [column()]; while (at(',')) { i++; out.push(column()); } return out; };
+  const columns = () => { if (at('(')) stop('Write the list without brackets. Only the table goes in brackets.'); const out = [column()]; while (at(',')) { i++; out.push(column()); } if (is('name') && !Object.keys(tables).some(k => low(k) === low(t[i].s))) stop(`Put a comma between ${out.at(-1).name} and ${t[i].s}.`); return out; };
 
   // ---- conditions. pick(k) writes column number k
   const condition = (cols, pick, split) => {
@@ -62,15 +62,17 @@ export function toSQL(text, tables) {
     }
     let groups = null; if (at('ℱ')) groups = []; else { let j = i; while (t[j]?.kind === 'name' || t[j]?.s === ',' || t[j]?.s === '.') j++; if (j > i && t[j]?.s === 'ℱ') { groups = columns(); if (!at('ℱ')) stop('Put a comma between the group columns.'); } }
     if (groups) {
-      i++; const totals = []; do { if (totals.length) i++; const f = TOTALS[up()]; if (!f) stop(`Expected COUNT, SUM, AVERAGE, MAXIMUM or MINIMUM ${near()}.`); i++; const b = at('(') && is('name', 1) && at(')', 2); if (b) i++; totals.push({ f, ref: at('*') ? (i++, null) : column() }); if (b) i++; } while (at(','));
+      i++; const totals = []; do { if (totals.length) i++; const f = TOTALS[up()]; if (!f && is('name') && TOTALS[up(1)]) stop(`The group column goes before ℱ, like ${t[i].s} ℱ ${up(1)}`); if (!f) stop(`Expected COUNT, SUM, AVERAGE, MAXIMUM or MINIMUM ${near()}.`); i++; const b = at('(') && is('name', 1) && at(')', 2); if (b) i++; totals.push({ f, ref: at('*') ? (i++, null) : column() }); if (b) i++; } while (at(','));
       const r = operand('ℱ'), g = groups.map(c => find(r.cols, c)), a = totals.map(x => x.ref ? `${x.f}(t.c${find(r.cols, x.ref)})` : x.f === 'COUNT' ? 'COUNT(*)' : stop(`${x.f} needs a column.`));
       return { cols: [...g.map(k => r.cols[k]), ...totals.map(x => ({ name: `${x.f}_${x.ref?.name || 'all'}`, tables: [] }))], sql: `SELECT ${[...g.map(k => 't.c' + k), ...a].map((x, n) => `${x} AS c${n}`).join(', ')} FROM (${r.sql}) t${g.length ? ` GROUP BY ${g.map(k => 't.c' + k).join(', ')}` : ''}` };
     }
+    if (up() === 'SELECT') stop('This is algebra, not SQL. Start with π, σ or a table name.'); if (TOTALS[up()]) stop(`Write ℱ before ${up()}, like ℱ ${up()} Salary (EMPLOYEE)`);
     const n = name('a table'), real = Object.keys(tables).find(k => low(k) === low(n)); if (!real) stop(`There is no table called ${n}.`);
     return { cols: tables[real].map(c => ({ name: c, tables: [low(real)] })), sql: `SELECT ${tables[real].map((c, k) => `${c} AS c${k}`).join(', ')} FROM ${real}` };
   }
   // steps over a condition without looking at its columns
   function skip() {
+    if (t.slice(i, i + 3).some(x => x.s === '"')) stop("Text goes in single quotes, like 'Smith'."); if (at('=', 1) && at('=', 2)) stop('Use one = sign.');
     if (up() === 'NOT') { i++; return skip(); }
     if (at('(')) i = closing(i) + 1; else { const v = () => { if (!is('text') && !is('number') && !is('name')) stop(`The condition of σ is not complete ${near()}.`); i++; if (at('.')) i += 2; }; v(); if (!/^(<=|>=|<>|!=|[=<>≠≤≥])$/.test(t[i]?.s)) stop(`Expected =, < or > ${near()}.`); i++; v(); }
     if (up() === 'AND' || up() === 'OR') { i++; skip(); }
@@ -89,10 +91,10 @@ export function toSQL(text, tables) {
         a = { cols: [...a.cols.map((c, x) => { const s = shared.find(p => p[0] === x); return s ? { name: c.name, tables: [...c.tables, ...b.cols[s[1]].tables] } : c; }), ...rest.map(k => b.cols[k])], sql: `SELECT ${[...a.cols.map((c, k) => 'l.c' + k), ...rest.map(k => 'r.c' + k)].map((x, n) => `${x} AS c${n}`).join(', ')} FROM (${a.sql}) l JOIN (${b.sql}) r ON ${shared.map(([x, y]) => `l.c${x} = r.c${y}`).join(' AND ')}` }; continue;
       }
       if (op === '÷') {
-        const b = operand('÷'), x = b.cols.map(c => find(a.cols, { name: c.name })), y = a.cols.map((c, k) => k).filter(k => !x.includes(k)); if (!y.length) stop('÷ needs a left table with more columns than the right one.');
+        const b = operand('÷'), x = b.cols.map(c => a.cols.some(k => low(k.name) === low(c.name)) ? find(a.cols, { name: c.name }) : stop(`÷ needs the same name on both sides. Rename ${c.name} with ρ.`)), y = a.cols.map((c, k) => k).filter(k => !x.includes(k)); if (!y.length) stop('÷ needs a left table with more columns than the right one.');
         a = { cols: y.map(k => a.cols[k]), sql: `SELECT DISTINCT ${y.map((k, n) => `l.c${k} AS c${n}`).join(', ')} FROM (${a.sql}) l WHERE NOT EXISTS (SELECT 1 FROM (${b.sql}) r WHERE NOT EXISTS (SELECT 1 FROM (${a.sql}) m WHERE ${[...y.map(k => `m.c${k} = l.c${k}`), ...x.map((k, n) => `m.c${k} = r.c${n}`)].join(' AND ')}))` }; continue;
       }
-      const from = i; if (!t[i]) stop(`${op} needs a condition and a table after it.`); skip(); const b = operand(op), after = i, n = a.cols.length; i = from; const c = condition(both(a, b), k => k < n ? 'l.c' + k : 'r.c' + (k - n), n); i = after;
+      const from = i, plain = `${op} needs a condition, like R ${op} A=B S.` + (op === '⋈' ? ' For equal names use *.' : ''); if (!t[i] || is('name') && (!t[i + 1] || at(')', 1))) stop(plain); skip(); if (!t[i]) stop(plain); const b = operand(op), after = i, n = a.cols.length; i = from; const c = condition(both(a, b), k => k < n ? 'l.c' + k : 'r.c' + (k - n), n); i = after;
       a = { cols: both(a, b), sql: `SELECT ${halves(a, b)} FROM (${a.sql}) l ${OUTER[op] || ''} JOIN (${b.sql}) r ON ${c}` };
     }
     return a;
@@ -102,6 +104,7 @@ export function toSQL(text, tables) {
     while (SETS[t[i]?.s]) { const op = t[i++].s; if (!t[i]) stop(`${op} needs a table on both sides.`); const b = product(); if (a.cols.length !== b.cols.length) stop(`Both sides of ${op} need the same number of columns. Yours have ${a.cols.length} and ${b.cols.length}.`); a = { cols: a.cols, sql: `SELECT * FROM (${a.sql}) l ${SETS[op]} SELECT * FROM (${b.sql}) r` }; }
     return a;
   }
-  if (!t.length) stop('Write an expression first.'); const r = whole(); if (t[i]) stop(at(')') ? 'There is one ) too many.' : `Something is missing or wrong ${near()}.`);
+  if (!t.length) stop('Write an expression first.'); const r = whole(); if (at('σ') || at('π') || at('ρ')) stop(`${t[i].s} goes before its table, like σ Dno=5 (EMPLOYEE)`); if (up() === 'OR' || up() === 'AND') stop(`${up()} is only for conditions. Between two tables use ${up() === 'OR' ? '∪' : '∩'}.`);
+  if (t[i]) stop(at(')') ? 'There is one ) too many.' : `Something is missing or wrong ${near()}.`);
   return { sql: r.sql, names: r.cols.map(c => c.name) };
 }

@@ -9,7 +9,7 @@ for (const c of CHAPTERS) if (!only || c.name === 'Chapter ' + only) {
     assert.ok(l.explain.length && l.explain.every(x => x.length <= 190) && l.hint.length <= 190, at + 'Jake says too much at once'); assert.ok(l.practice.length && l.test.length, at + 'needs practice and test');
     for (const t of [...l.practice, ...l.test]) {
       assert.ok(sheet(t).length <= (t.kind ? 10 : 8), at + 'the question is too long: ' + t.ask); await ok(t, t.answer + (t.kind === 'pick' ? '' : ';')); for (const a of t.or || []) await ok(t, a + ';'); await no(t, 'SELECT 1;', /./);
-      if (t.kind === 'pick') t.pick.forEach((_, i) => { const a = 'ABCDE'[i]; if (a !== t.answer) { assert.ok(t.no?.[a], at + `say why ${a} is wrong: ${t.ask}`); assert.ok(wrap('WRONG. ' + t.no[a]).length <= 13 - sheet(t).length && wrap('WRONG. ' + t.no[a]).length <= 3, at + 'the reason is too long: ' + t.no[a]); } });
+      if (t.kind === 'pick') t.pick.forEach((_, i) => { const a = 'ABCDE'[i]; if (a !== t.answer) { assert.ok(t.no?.[a], at + `say why ${a} is wrong: ${t.ask}`); assert.ok(wrap('WRONG. ' + t.no[a]).length <= 12 - sheet(t).length && wrap('WRONG. ' + t.no[a]).length <= 3, at + 'the reason is too long: ' + t.no[a]); } });
     }
   }
   const n = c.name.split(' ')[1]; if (n !== '6') for (const [level, kind, i, answer, want] of (await import(`./cases/chapter${n}.mjs`)).default) { const t = c.levels[level - 1][kind][i]; if (want === true) await ok(t, answer); else await no(t, answer, want); }
