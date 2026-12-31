@@ -25,6 +25,8 @@ export function keySample(rate, { up = false, size = 1, seed = 1 }) {
   return out;
 }
 
+const HUM = 575800;
+
 export class Sound {
   constructor(phone = false) { this.phone = phone; this.muted = false; this.ctx = null; this.takes = {}; }
   start() {                                       // browsers only allow this from a key press or a tap
@@ -39,16 +41,12 @@ export class Sound {
     for (const size of [1, 2, 4]) for (const up of [false, true]) this.takes[size + up] = [1, 2, 3, 4, 5].map(seed => {
       const s = keySample(c.sampleRate, { up, size, seed }), b = c.createBuffer(1, s.length, c.sampleRate); b.copyToChannel(s, 0); return b;
     });
-    // Backrooms-style light hum: a mains buzz with two slightly different pitches, so it slowly beats
-    this.hum = c.createGain(); this.lamp = c.createGain(); this.lamp.connect(this.hum); this.humLevel = c.createGain(); this.humLevel.gain.value = this.phone ? 0.5 : 0.16; this.hum.connect(this.humLevel).connect(this.out); this.hum.gain.setValueAtTime(0, c.currentTime); this.hum.gain.linearRampToValueAtTime(1, c.currentTime + 2);
-    const add = (node, level, ...via) => { const g = c.createGain(); g.gain.value = level; [node, ...via, g, this.lamp].reduce((x, y) => (x.connect(y), y)); node.start(); return g; };
+    // the light hum: a real recording that repeats itself every HUM samples of 48 kHz, so it loops without a seam. Phone speakers lose its low half, so there it plays louder
+    this.hum = c.createGain(); this.humLevel = c.createGain(); this.humLevel.gain.value = this.phone ? 0.254 : 0.046; this.hum.connect(this.humLevel).connect(this.out); this.hum.gain.setValueAtTime(0, c.currentTime); this.hum.gain.linearRampToValueAtTime(1, c.currentTime + 2);
+    const lamp = this.lamp = c.createBufferSource(); lamp.loop = true; lamp.loopStart = 0.25; lamp.loopEnd = 0.25 + HUM / 48000; lamp.connect(this.hum);
+    fetch('assets/hum.mp3').then(f => f.arrayBuffer()).then(b => c.decodeAudioData(b)).then(b => { lamp.buffer = b; lamp.start(0, 0.25); }).catch(() => { /* the room is only quieter without it */ });
     const osc = (type, f) => { const o = c.createOscillator(); o.type = type; o.frequency.value = f; return o; };
     const filter = (type, f, q = 0.7) => { const n = c.createBiquadFilter(); n.type = type; n.frequency.value = f; n.Q.value = q; return n; };
-    add(osc('sine', 60), 0.030); add(osc('sawtooth', 119.7), 0.085, filter('bandpass', 480, 0.8)); add(osc('sawtooth', 120.3), 0.110, filter('bandpass', 1100, 1.4));
-    add(osc('sawtooth', 240.4), 0.016, filter('highpass', 2200));
-    // phone speakers play almost nothing below 500 Hz, so there the buzz is carried by its upper harmonics
-    if (this.phone) { add(osc('sawtooth', 119.8), 0.18, filter('bandpass', 1500, 0.9)); add(osc('sawtooth', 120.4), 0.13, filter('bandpass', 2700, 1.2)); }
-    let y = 0; const air = c.createBufferSource(); air.buffer = buf(4, () => (y += ((r() * 2 - 1) - y) * 0.03)); air.loop = true; add(air, 0.10);
     const drift = osc('sine', 0.11), depth = c.createGain(); depth.gain.value = 0.18; drift.connect(depth).connect(this.hum.gain); drift.start();
     this.noise = buf(1, () => r() * 2 - 1);
     this.filter = filter; this.osc = osc;

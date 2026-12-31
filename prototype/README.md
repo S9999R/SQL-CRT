@@ -27,3 +27,4 @@ Add `--only man,computer` to re-bake just those textures, or `--preview shot.png
 Jake has two looks: `--look cowboy` (the default, used in the game) and `--look office` (the first design: shirt and tie).
 `--portrait FOLDER` renders design pictures of Jake instead of baking.
 `vendor/` holds three.js 0.188.0 (MIT), the VT323 font (OFL-1.1), our own symbols font (`art/symbols.py`) and PGlite 0.6.4 (Apache-2.0 / PostgreSQL licence).
+`assets/hum.mp3` is cut from "Backrooms Ambience" by Resaural (CC0, freesound.org/s/626096). It repeats itself, so a new cut also needs a new `HUM` length in `sound.js`.

@@ -2,7 +2,7 @@
 // Run: node test/room.check.mjs [screenshot-folder] [learn,die,pass,phone]
 import assert from 'assert/strict'; import http from 'http'; import fs from 'fs'; import path from 'path'; import { execSync } from 'child_process'; import { createRequire } from 'module';
 let playwright; try { playwright = createRequire(import.meta.url)('playwright'); } catch { playwright = createRequire(execSync('npm root -g').toString().trim() + '/')('playwright'); }
-const root = path.join(import.meta.dirname, '../prototype'), out = process.argv[2], TYPE = { html: 'text/html', js: 'text/javascript', png: 'image/png', glb: 'model/gltf-binary', woff2: 'font/woff2', wasm: 'application/wasm' };
+const root = path.join(import.meta.dirname, '../prototype'), out = process.argv[2], TYPE = { html: 'text/html', js: 'text/javascript', png: 'image/png', mp3: 'audio/mpeg', glb: 'model/gltf-binary', woff2: 'font/woff2', wasm: 'application/wasm' };
 const server = http.createServer((q, r) => fs.readFile(path.join(root, q.url === '/' ? 'index.html' : path.normalize(q.url.split('?')[0])), (e, d) => { r.writeHead(e ? 404 : 200, { 'content-type': TYPE[q.url.split('.').pop()] || 'text/html' }); r.end(d); })).listen(0);
 const browser = await playwright.chromium.launch({ args: ['--use-angle=swiftshader', '--enable-unsafe-swiftshader'] }), errors = [];
 async function play(name, options, walk, part) {
@@ -30,6 +30,7 @@ async function play(name, options, walk, part) {
   if (part === 'learn') {
     await p.click('text=1. Create a table'); assert.ok(await p.isHidden('#menu')); await p.waitForTimeout(1500); assert.match(await p.evaluate(() => __proto.term.log[0]), /^\* EXAMPLE/, 'the example is marked'); await p.evaluate(() => __proto.go('screen')); await p.waitForTimeout(900); await shot('5-explain'); await p.evaluate(() => __proto.lesson.explain());
     await p.click('text=Next'); await p.click('text=Next'); await p.click('text=Try it'); await p.click('text=To the screen'); await p.waitForTimeout(700); assert.equal(await is('view'), 'screen');
+    assert.ok(await p.evaluate(async () => { const { sound } = __proto, a = sound.ctx.createAnalyser(), d = new Float32Array(2048); sound.humLevel.connect(a); await new Promise(r => setTimeout(r, 300)); a.getFloatTimeDomainData(d); sound.humLevel.disconnect(a); return sound.lamp.buffer?.duration > 12 && d.some(v => Math.abs(v) > 0.0005); }), 'the light hums');
     const motion = () => p.evaluate(() => [__proto.motion, document.getElementById('motion').textContent]), change = () => options.hasTouch ? p.tap('#motion') : p.click('#motion');
     assert.deepEqual(await motion(), [24, 'Motion: retro'], 'the game starts in 24 steps a second'); await change(); assert.deepEqual(await motion(), [1000, 'Motion: smooth']); assert.ok(await p.evaluate(() => JSON.parse(localStorage.getItem('sql-crt')).smooth), 'the choice is kept');
     await p.keyboard.type(' '); assert.equal(await p.evaluate(() => __proto.term.text), ' ', 'you can type on after pressing it'); await p.keyboard.press('Backspace'); await shot('5-motion'); await change(); assert.deepEqual(await motion(), [24, 'Motion: retro'], 'and back');

@@ -7,25 +7,6 @@ const group = (title, buttons) => { const g = document.createElement('div'), h =
 const speed = n => b => { p.motion = n; for (const x of speeds.querySelectorAll('button')) x.setAttribute('aria-pressed', x === b); };
 const speeds = group('Movement', { 'Retro 24': speed(24), 'Smooth 60': speed(1000), 'Older 12': speed(12) }); speeds.querySelector('button').setAttribute('aria-pressed', 'true');
 
-// ---- other sounds for the lamp: two real recordings, both CC0 from freesound.org. Each file repeats itself after `period` samples of 48 kHz, so it loops without a seam.
-// `gain` makes each one as loud to the ear as the hum of the game, see loudness.mjs.
-const TAKES = {
-  hum1: { period: 575887, gain: 0.336, phone: 1.76 },                // "Fluorescent lightbulb hum buzz (Extended)" by Developer_Jake, freesound.org/s/638895
-  hum2: { period: 575800, gain: 0.289, phone: 1.76 },                // "Backrooms Ambience" by Resaural, freesound.org/s/626096
-};
-const takes = {}, take = name => takes[name] ||= (async () => {
-  const c = p.sound.ctx, s = c.createBufferSource(), g = c.createGain(); s.buffer = await c.decodeAudioData(await (await fetch(name + '.mp3')).arrayBuffer());
-  s.loop = true; s.loopStart = 0.25; s.loopEnd = 0.25 + TAKES[name].period / 48000; g.gain.value = 0; s.connect(g).connect(p.sound.hum); s.start(0, 0.25); return g;
-})();
-let playing = 'game';
-const hum = which => async b => {
-  const { sound } = p; sound.start(); const c = sound.ctx; if (!c) return; playing = which; mark(hums, b); if (TAKES[which]) await take(which);
-  const set = (param, v) => param.setTargetAtTime(v, c.currentTime, 0.08); set(sound.lamp.gain, playing === 'game' ? 1 : 0); set(sound.humLevel.gain, level() * (loud ? 3 : 1));
-  for (const n in takes) set((await takes[n]).gain, n === playing ? TAKES[n].gain * (sound.phone ? TAKES[n].phone : 1) : 0);
-};
-const level = () => p.sound.phone ? 0.5 : 0.16; let loud = false; const mark = (g, b) => { for (const x of g.querySelectorAll('button:not([data-own])')) x.setAttribute('aria-pressed', x === b); };
-const hums = group('Light hum', { 'Game hum': hum('game'), 'Backrooms 1': hum('hum1'), 'Backrooms 2': hum('hum2'), 'Louder': b => { loud = !loud; b.setAttribute('aria-pressed', loud); const on = hums.querySelector('[aria-pressed=true]:not([data-own])'); on.click(); } }); hums.lastChild.dataset.own = 1; hums.querySelector('button').setAttribute('aria-pressed', 'true'); hums.lastChild.setAttribute('aria-pressed', 'false');
-
 let turn = 0;                                                   // pressing another button stops the scene that is running
 const scene = run => async () => { const mine = ++turn; p.jake.hold(false); p.jake.calmDown(); p.lesson.ui.quiet(); await run(() => mine !== turn); };
 const walk = scene(async stop => { panel.hidden = true; p.go('seat'); $('enter').click(); await seated(); if (stop()) return; start(); });
