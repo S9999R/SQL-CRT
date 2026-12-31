@@ -27,6 +27,8 @@ The lessons stay as they are: Jake explains, you practise, no danger. The locked
 
 The gun is our own: a small cable gun, plugged into the computer. It gets its power from right answers. No shotgun and no table, out of respect for Buckshot Roulette.
 
+The design pictures and models are kept with the boss fight, not here.
+
 | Chapter | Boss | Why it fits | Design |
 | --- | --- | --- | --- |
 | 6 Basic SQL | Screen Head | Your first commands, and the enemy is a screen | Done |
