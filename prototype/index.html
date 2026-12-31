@@ -59,7 +59,8 @@ dialog button{width:100%}
 #code{flex:1;min-width:0;height:44px;box-sizing:border-box;padding:0 8px;font:inherit;color:#8dffae;background:#000;border:2px solid #8b8468;text-transform:uppercase}
 #cheat p{flex-basis:100%;margin:0;font:inherit;color:#8dffae}
 #menu li button:disabled{color:#8b8468;cursor:default;background:none}
-#load{position:fixed;inset:0;display:grid;place-content:center;background:#070806;font-size:28px;text-align:center}
+#load{position:fixed;inset:0;padding:0 20px;z-index:9;display:grid;place-content:center;background:#070806;font-size:28px;text-align:center}
+#load button{justify-self:center;margin-top:20px;min-height:52px;padding:0 26px}
 @media(max-width:640px){nav button{font-size:19px;padding:0 9px}#menu{left:12px;top:auto;bottom:12px;transform:none;max-height:62%}#say{font-size:23px;bottom:46px}#menu:not([hidden])~#say{left:12px;right:12px;width:auto;top:70px;bottom:auto}#hint{font-size:19px}#title{font-size:56px}#symbols{bottom:auto;top:66px;left:12px;right:12px;gap:5px}#symbols button{width:calc((100% - 30px)/7)}}
 @media(max-width:380px){nav{left:6px;right:6px}nav button{font-size:17px;padding:0 6px}}
 </style>

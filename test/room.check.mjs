@@ -68,5 +68,13 @@ async function play(name, options, walk, part) {
 }
 const desktop = { viewport: { width: 1280, height: 720 }, reducedMotion: 'no-preference' }, phone = { viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true, reducedMotion: 'reduce' };
 const parts = { learn: ['desktop', desktop, true, 'learn'], die: ['desktop', desktop, false, 'die'], pass: ['phone', phone, false, 'pass'], phone: ['phone', phone, false, 'learn'] };
-try { for (const k of (process.argv[3] || 'learn,die,pass,phone').split(',')) await play(...parts[k]); assert.deepEqual(errors, []); console.log('room check passed'); }
+// A missing file, a crashed graphics card or no 3D at all: the page says so and never shows the title over a black room
+async function broken() {
+  const port = server.address().port, open = async (before, after, words) => {
+    const p = await browser.newPage(); await before(p); await p.goto(`http://127.0.0.1:${port}/`); await after(p); await p.waitForFunction(w => document.querySelector('#load')?.textContent.includes(w), words, { timeout: 40000 }); assert.ok(await p.isVisible('text=Try again')); return p; };
+  for (const file of ['room.glb', 'desk_lamp.png']) { const p = await open(p => p.route('**/' + file, r => r.fulfill({ status: 403 })), async () => {}, 'Could not load ' + file); assert.ok(await p.isHidden('#title')); await p.unroute('**/' + file); await p.click('text=Try again'); await p.waitForFunction('window.__proto?.ready'); await p.close(); }
+  await (await open(async () => {}, async p => { await p.waitForFunction('window.__proto?.ready'); await p.evaluate(() => document.querySelector('#view').getContext('webgl2').getExtension('WEBGL_lose_context').loseContext()); }, 'graphics stopped')).close();
+  await (await open(p => p.addInitScript(() => { HTMLCanvasElement.prototype.getContext = () => null; }), async () => {}, 'cannot show 3D')).close();
+}
+try { for (const k of (process.argv[3] || 'learn,die,pass,phone,broken').split(',')) await (k === 'broken' ? broken() : play(...parts[k])); assert.deepEqual(errors, []); console.log('room check passed'); }
 finally { await browser.close(); server.close(); }

@@ -24,6 +24,13 @@ const ROWS = 324;                                               // how many pixe
 let view = 'hall';
 
 // ---- renderer: the room is drawn small and scaled up; only the glass is drawn sharp, so its text stays readable
+// Something is wrong for good: say what, over everything, instead of a dark room with a title
+function stuck(text) {
+  const box = $('load') || document.body.appendChild(Object.assign(document.createElement('div'), { id: 'load' })), b = document.createElement('button'); box.setAttribute('role', 'alert'); b.textContent = 'Try again'; b.onclick = () => location.reload();
+  box.replaceChildren(text, b); b.focus();
+}
+if (!document.createElement('canvas').getContext('webgl2')) { stuck('This browser cannot show 3D. Turn on graphics acceleration in its settings, or try another browser.'); throw new Error('no WebGL 2'); }
+canvas.addEventListener('webglcontextlost', () => stuck('The graphics stopped. This device may be low on memory: close other tabs.'));
 const renderer = new THREE.WebGLRenderer({ canvas, antialias: false, powerPreference: 'high-performance' });
 renderer.autoClear = false; renderer.outputColorSpace = THREE.LinearSRGBColorSpace;
 const scene = new THREE.Scene(), camera = new THREE.PerspectiveCamera(50, 1, 0.03, 30);
@@ -69,7 +76,7 @@ function bakedMaterial(name) {                                  // two baked lig
 }
 const manager = new THREE.LoadingManager(), textures = new THREE.TextureLoader(manager);
 manager.onProgress = (_, a, b) => { $('load').textContent = `Loading the room... ${a} of ${b}`; };
-manager.onError = url => { $('load').textContent = 'Could not load ' + url.split('/').pop() + '. Reload to try again.'; };
+const lost = new Set(); manager.onError = url => { lost.add(url.split('/').pop()); };      // three.js calls onLoad also when files are missing
 
 const keys = {}, hidden = new THREE.MeshBasicMaterial({ colorWrite: false }); let jake, glassMesh, door, ready = false;
 new GLTFLoader(manager).load('assets/room.glb', g => {
@@ -89,7 +96,7 @@ new GLTFLoader(manager).load('assets/room.glb', g => {
     fragmentShader: 'varying vec2 u; varying vec3 n,v; uniform float k; void main(){ float f=abs(dot(normalize(n),normalize(v))); gl_FragColor=vec4(vec3(1.,.74,.44)*k*.030*u.y*u.y*f*f,1.); }',
   })); cone.position.set(0.22, 1.40, -0.45); cone.userData.fx = true; scene.add(cone);
 });
-manager.onLoad = async () => { try { await Promise.all([document.fonts.load('32px VT323'), document.fonts.load('32px Symbols', 'σ')]); } catch { /* falls back to monospace */ } term.dirty = true; ready = true; $('load').remove(); $('title').hidden = $('enter').hidden = false; $('enter').focus(); if (phone) $('computer').showModal(); };
+manager.onLoad = async () => { if (lost.size) return stuck(`Could not load ${[...lost].slice(0, 3).join(', ')}. Check your connection.`); try { await Promise.all([document.fonts.load('32px VT323'), document.fonts.load('32px Symbols', 'σ')]); } catch { /* falls back to monospace */ } term.dirty = true; ready = true; $('load').remove(); $('title').hidden = $('enter').hidden = false; $('enter').focus(); if (phone) $('computer').showModal(); };
 
 // ---- typing: real keys, taps on the 3D keys, and phone keyboards all end up here
 const CODE = { ' ': 'Space', '-': 'Minus', '_': 'Minus', '=': 'Equal', '+': 'Equal', ',': 'Comma', '<': 'Comma', '.': 'Period', '>': 'Period', '/': 'Slash', '?': 'Slash', ';': 'Semicolon', ':': 'Semicolon', "'": 'Quote', '"': 'Quote', '[': 'BracketLeft', ']': 'BracketRight', '\\': 'Backslash', '`': 'Backquote', '!': 'Digit1', '@': 'Digit2', '#': 'Digit3', '$': 'Digit4', '%': 'Digit5', '^': 'Digit6', '&': 'Digit7', '*': 'Digit8', '(': 'Digit9', ')': 'Digit0' };
