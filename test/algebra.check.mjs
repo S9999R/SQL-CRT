@@ -1,6 +1,7 @@
 // Checks the relational algebra reader and the two answers that are not commands. Run: node test/algebra.check.mjs
+import { readFileSync } from 'fs';
 import assert from 'assert/strict'; import { PGlite } from '../prototype/vendor/pglite/index.js'; import { Grader } from '../prototype/grader.js'; import { judge } from '../prototype/answers.js';
-const g = new Grader(new PGlite()), SMITH = "π Essn, Pno (WORKS_ON) ÷ π Pno (σ Essn='123456789' (WORKS_ON))";
+const g = new Grader(new PGlite({ fsBundle: new Blob([Buffer.from(JSON.parse(readFileSync(new URL('../prototype/vendor/pglite/pglite.data.json', import.meta.url))), 'base64')]) })), SMITH = "π Essn, Pno (WORKS_ON) ÷ π Pno (σ Essn='123456789' (WORKS_ON))";
 const same = async (algebra, sql) => { const mine = await g.attempt({ kind: 'algebra' }, algebra + ';'); assert.ok(!mine.error, `${algebra}\n  ${mine.error}`); const good = await g.attempt({}, sql); assert.ok(!good.error, sql + good.error); assert.equal(g.result({}, mine, good), '', algebra); return mine; };
 const wrong = async (algebra, why) => { const r = await g.check({ kind: 'algebra', answer: 'EMPLOYEE' }, algebra + ';'); assert.ok(!r.ok, 'accepted: ' + algebra); assert.match(r.why, why, algebra); };
 const RICH = 'SELECT DISTINCT Fname, Lname, Salary FROM EMPLOYEE WHERE Dno = 5';

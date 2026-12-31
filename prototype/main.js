@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { GLTFLoader } from './vendor/three/loaders/GLTFLoader.js';
+import { model } from './bytes.js';
 import { Sound } from './sound.js';
 import { Terminal } from './terminal.js';
 import { Jake } from './man.js';
@@ -79,7 +79,7 @@ manager.onProgress = (_, a, b) => { $('load').textContent = `Loading the room...
 const lost = new Set(); manager.onError = url => { lost.add(url.split('/').pop()); };      // three.js calls onLoad also when files are missing
 
 const keys = {}, hidden = new THREE.MeshBasicMaterial({ colorWrite: false }); let jake, glassMesh, door, ready = false;
-new GLTFLoader(manager).load('assets/room.glb', g => {
+model('assets/room.json', manager, g => {
   const mats = {}; scene.add(g.scene);
   g.scene.traverse(o => {
     if (!o.isMesh) return; o.frustumCulled = !o.isSkinnedMesh;
@@ -95,7 +95,7 @@ new GLTFLoader(manager).load('assets/room.glb', g => {
     vertexShader: 'varying vec2 u; varying vec3 n,v; void main(){ u=uv; vec4 p=modelViewMatrix*vec4(position,1.); n=normalMatrix*normal; v=-p.xyz; gl_Position=projectionMatrix*p; }',
     fragmentShader: 'varying vec2 u; varying vec3 n,v; uniform float k; void main(){ float f=abs(dot(normalize(n),normalize(v))); gl_FragColor=vec4(vec3(1.,.74,.44)*k*.030*u.y*u.y*f*f,1.); }',
   })); cone.position.set(0.22, 1.40, -0.45); cone.userData.fx = true; scene.add(cone);
-});
+}).catch(e => console.warn(e));      // the manager knows, and the page says so
 manager.onLoad = async () => { if (lost.size) return stuck(`Could not load ${[...lost].slice(0, 3).join(', ')}. Check your connection.`); try { await Promise.all([document.fonts.load('32px VT323'), document.fonts.load('32px Symbols', 'σ')]); } catch { /* falls back to monospace */ } term.dirty = true; ready = true; $('load').remove(); $('title').hidden = $('enter').hidden = false; $('enter').focus(); if (phone) $('computer').showModal(); };
 
 // ---- typing: real keys, taps on the 3D keys, and phone keyboards all end up here

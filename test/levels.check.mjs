@@ -1,6 +1,7 @@
 // Checks every task: right answers pass, wrong ones do not, and it all fits on the screen. Run: node test/levels.check.mjs [chapter number]
+import { readFileSync } from 'fs';
 import assert from 'assert/strict'; import { PGlite } from '../prototype/vendor/pglite/index.js'; import { Grader } from '../prototype/grader.js'; import { CHAPTERS } from '../prototype/levels.js'; import { judge } from '../prototype/answers.js'; import { COLS, sheet, wrap } from '../prototype/terminal.js';
-const g = new Grader(new PGlite()), only = process.argv[2], levels = CHAPTERS[0].levels, L = (n, kind, i = 0) => levels[n - 1][kind][i];
+const g = new Grader(new PGlite({ fsBundle: new Blob([Buffer.from(JSON.parse(readFileSync(new URL('../prototype/vendor/pglite/pglite.data.json', import.meta.url))), 'base64')]) })), only = process.argv[2], levels = CHAPTERS[0].levels, L = (n, kind, i = 0) => levels[n - 1][kind][i];
 const check = async (t, a) => judge(t, a) || await g.check(t, a);
 const ok = async (t, sql) => { const r = await check(t, sql); assert.ok(r.ok, `${sql}\n  refused: ${r.why}`); }, no = async (t, sql, why) => { const r = await check(t, sql); assert.ok(!r.ok, 'accepted: ' + sql); assert.match(r.why, why); };
 for (const c of CHAPTERS) if (!only || c.name === 'Chapter ' + only) {

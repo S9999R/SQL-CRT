@@ -70,9 +70,10 @@ const desktop = { viewport: { width: 1280, height: 720 }, reducedMotion: 'no-pre
 const parts = { learn: ['desktop', desktop, true, 'learn'], die: ['desktop', desktop, false, 'die'], pass: ['phone', phone, false, 'pass'], phone: ['phone', phone, false, 'learn'] };
 // A missing file, a crashed graphics card or no 3D at all: the page says so and never shows the title over a black room
 async function broken() {
+  for (const f of fs.readdirSync(root, { recursive: true, withFileTypes: true })) if (f.isFile()) assert.match(f.name, /\.(html|js|json|png|mp3|woff2|wasm|md)$|LICENSE$/, 'visitors of a shared page do not get this kind of file: ' + f.name);
   const port = server.address().port, open = async (before, after, words) => {
     const p = await browser.newPage(); await before(p); await p.goto(`http://127.0.0.1:${port}/`); await after(p); await p.waitForFunction(w => document.querySelector('#load')?.textContent.includes(w), words, { timeout: 40000 }); assert.ok(await p.isVisible('text=Try again')); return p; };
-  for (const file of ['room.glb', 'desk_lamp.png']) { const p = await open(p => p.route('**/' + file, r => r.fulfill({ status: 403 })), async () => {}, 'Could not load ' + file); assert.ok(await p.isHidden('#title')); await p.unroute('**/' + file); await p.click('text=Try again'); await p.waitForFunction('window.__proto?.ready'); await p.close(); }
+  for (const file of ['room.json', 'desk_lamp.png']) { const p = await open(p => p.route('**/' + file, r => r.fulfill({ status: 403 })), async () => {}, 'Could not load ' + file); assert.ok(await p.isHidden('#title')); await p.unroute('**/' + file); await p.click('text=Try again'); await p.waitForFunction('window.__proto?.ready'); await p.close(); }
   await (await open(async () => {}, async p => { await p.waitForFunction('window.__proto?.ready'); await p.evaluate(() => document.querySelector('#view').getContext('webgl2').getExtension('WEBGL_lose_context').loseContext()); }, 'graphics stopped')).close();
   await (await open(p => p.addInitScript(() => { HTMLCanvasElement.prototype.getContext = () => null; }), async () => {}, 'cannot show 3D')).close();
 }

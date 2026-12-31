@@ -28,3 +28,5 @@ Jake has two looks: `--look cowboy` (the default, used in the game) and `--look 
 `--portrait FOLDER` renders design pictures of Jake instead of baking.
 `vendor/` holds three.js 0.188.0 (MIT), the VT323 font (OFL-1.1), our own symbols font (`art/symbols.py`) and PGlite 0.6.4 (Apache-2.0 / PostgreSQL licence).
 `assets/hum.mp3` is cut from "Backrooms Ambience" by Resaural (CC0, freesound.org/s/626096). It repeats itself, so a new cut also needs a new `HUM` length in `sound.js`.
+
+Visitors of a shared page do not get `.glb` and `.data` files. So after a bake, and after an update of PGlite, run `node art/pack.mjs prototype/assets/*.glb` (or `prototype/vendor/pglite/pglite.data`): it turns them into `.json`, which everybody gets.

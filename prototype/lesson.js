@@ -1,5 +1,6 @@
 // The course: Jake explains, you practise with no risk, and once every sub-level of a chapter is done he tests you.
 // In the test each wrong command is a shock, and the third one kills you.
+import { bytes } from './bytes.js';
 import { Grader } from './grader.js';
 import { judge } from './answers.js';
 import { sheet } from './terminal.js';
@@ -17,7 +18,7 @@ export class Lesson {
   canTest(c) { return c.levels.every((l, i) => l.show && (this.saved.open || this.isDone(c, i))); }
   // for trying things out: the code opens every finished chapter's test, and typing it again locks them
   enter(code) { if (code.trim().toUpperCase() !== CODE) return 'Wrong code.'; this.saved.open = !this.saved.open; this.save(); return this.saved.open ? 'All tests are open.' : 'Tests are locked again.'; }
-  warm() { return this.engine ||= import('./vendor/pglite/index.js').then(async m => { const pg = new m.PGlite(); await pg.waitReady; return new Grader(pg); }).catch(e => { this.engine = null; throw e; }); }
+  warm() { return this.engine ||= import('./vendor/pglite/index.js').then(async m => { const pg = new m.PGlite({ fsBundle: new Blob([await bytes('vendor/pglite/pglite.data.json')]) }); await pg.waitReady; return new Grader(pg); }).catch(e => { this.engine = null; throw e; }); }
   get number() { return this.chapter.name.split(' ')[1]; }
 
   // ---- a sub-level
