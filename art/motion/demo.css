@@ -1,0 +1,8 @@
+#motion{position:fixed;left:12px;top:12px;width:190px;padding:10px 12px 12px;background:#0b0c0af2;border:2px solid #8b8468}
+#motion div{display:grid;gap:6px}
+#motion div+div{margin-top:12px}
+#motion h2{margin:0;font:inherit;font-size:24px;color:#8dffae}
+#motion [aria-pressed=true]{color:#070806;background:#8dffae;border-color:#8dffae}
+nav{justify-content:flex-end!important}
+@media(max-width:640px){#motion{right:12px;top:66px;width:auto;padding:8px}#motion div{grid-template-columns:repeat(3,1fr)}#motion div+div{margin-top:6px}#motion h2{display:none}#motion button{font-size:19px;padding:0 4px;line-height:1}}
+@media(min-width:641px){#say{left:calc(50% + 101px);width:min(640px,calc(100% - 230px))}}
