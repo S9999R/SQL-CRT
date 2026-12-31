@@ -1,6 +1,6 @@
 // Turns PostgreSQL's error messages into plain words that say what to change. Unknown ones are passed on as they are.
-const TYPES = 'INT INTEGER CHAR CHARACTER VARCHAR DATE DECIMAL NUMERIC'.split(' ');
-const WORDS = [...TYPES, ...'SELECT DISTINCT FROM WHERE AND NOT NULL LIKE BETWEEN ORDER GROUP HAVING ASC DESC UNION INTERSECT EXCEPT JOIN INNER CREATE TABLE PRIMARY FOREIGN KEY REFERENCES UNIQUE CHECK DEFAULT CASCADE DELETE UPDATE SET INSERT INTO VALUES EXISTS CASE WHEN THEN ELSE END WITH RECURSIVE VIEW ALTER DROP COLUMN LEFT RIGHT FULL OUTER NATURAL ON'.split(' ')];
+const TYPES = 'INT INTEGER CHAR CHARACTER VARCHAR DATE DECIMAL NUMERIC BOOLEAN TIMESTAMP INTERVAL'.split(' ');
+const WORDS = [...TYPES, ...'SELECT DISTINCT FROM WHERE AND NOT NULL LIKE BETWEEN ORDER GROUP HAVING ASC DESC UNION INTERSECT EXCEPT JOIN INNER CREATE TABLE PRIMARY FOREIGN KEY REFERENCES UNIQUE CHECK DEFAULT CASCADE DELETE UPDATE SET INSERT INTO VALUES EXISTS CASE WHEN THEN ELSE END WITH RECURSIVE VIEW ALTER DROP COLUMN LEFT RIGHT FULL OUTER NATURAL ON ALL AS DOMAIN SCHEMA AUTHORIZATION'.split(' ')];
 const CLAUSES = ['FROM', 'WHERE', 'ORDER', 'GROUP', 'UNION'];
 
 function distance(a, b) {                                        // letters to change, add, drop or swap to turn a into b
@@ -40,7 +40,7 @@ export function plain(e, sql, tables, columns) {
       if (t[1]?.up !== 'TABLE') return 'Write ALTER TABLE, then the table name.'; if (here?.up === 'MODIFY') return 'Write ALTER COLUMN, not MODIFY.'; if (!here && has('ADD')) return 'Give the new column a type, like VARCHAR(12).';
       if (two === 'DEFAULT =') return 'No = after SET DEFAULT. Write the value.'; if (here?.up === 'DEFAULT' && prev?.up !== 'SET') return 'Write SET DEFAULT, then the value.';
     }
-    if (first === 'DROP' && i === 1) return 'Write DROP TABLE, then the table name.'; if (first === 'CREATE' && i === 1) return 'Write CREATE TABLE or CREATE VIEW, then the name.';
+    if (first === 'DROP' && i === 1) return 'Write DROP TABLE, then the table name.'; if (first === 'CREATE' && i === 1) return 'Write CREATE TABLE, CREATE VIEW, CREATE DOMAIN or CREATE SCHEMA, then the name.'; if (first === 'CREATE' && t[1]?.up === 'SCHEMA' && !has('AUTHORIZATION')) return 'Write AUTHORIZATION before the owner.';
     if (here?.up === 'SELECT' && ['IN', 'ALL', 'ANY', 'SOME', 'EXISTS', '='].includes(prev?.up)) return 'Put brackets around the inner query.';
     if (here?.up === 'EXISTS') return 'Write no column before EXISTS: WHERE EXISTS (SELECT ...)'; if (two === 'NOT NULL' || here?.up === 'NULL' && ['=', '<>', '!='].includes(prev?.s)) return 'Write IS NULL or IS NOT NULL.';
     if (prev?.up === 'IN' && here && here.s !== '(') return `Write IN (SELECT ...), not IN ${here.s}.`;
@@ -84,7 +84,7 @@ export function plain(e, sql, tables, columns) {
       if (/UNION|INTERSECT|EXCEPT/.test(m)) return `Both sides of ${/UNION|INTERSECT|EXCEPT/.exec(m)[0]} need the same ${e.code === '42601' ? 'number of columns' : 'kind of columns'}.`;
       if (m.startsWith('INSERT has more')) return /more expressions/.test(m) ? 'You gave more values than there are columns.' : 'You gave fewer values than columns.';
       if (/foreign key/.test(m)) return 'Both columns of a FOREIGN KEY need the same type.'; break;
-    case '42704': if (m.startsWith('type')) return typo(here) || typo(prev) || (TYPES.includes(prev?.up) ? `Write the column name first, then its type: ${here.s} ${prev.up}` : `There is no type called ${here?.s || named}.`); break;
+    case '42704': if (m.startsWith('role')) return `There is no owner called ${named}. Check the name.`; if (m.startsWith('type')) return typo(here) || typo(prev) || (TYPES.includes(prev?.up) ? `Write the column name first, then its type: ${here.s} ${prev.up}` : `There is no type called ${here?.s || named}.`); break;
     case '42P01': return m.startsWith('missing FROM') ? `You use ${named}, but it is not in FROM.` : `There is no table called ${named}.` + like(tables);
     case '42703': {
       if (/ key |foreign key/.test(m)) return `The key uses ${named}, but the table has no column with that name.`;

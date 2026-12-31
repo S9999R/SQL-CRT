@@ -51,7 +51,7 @@ Seen on the [Godot showcase page](https://godotengine.org/article/godot-showcase
 
 **Big idea:** make tables, then ask them questions with SELECT.
 
-Already in the game, 8 levels. Only the boss is new. These slide topics are not in the game, so read them yourself:
+In the game, 12 levels. The last four, 6.9 to 6.12, come from the slides on math in SELECT (6-41), `UNION ALL` (6-39), more types and domains (6-18 to 6-20), schema and catalog (6-7, 6-8). Only the boss is new. Short notes, also on what the game does not ask:
 
 - **Schema:** a named group of tables. `CREATE SCHEMA COMPANY AUTHORIZATION 'Jsmith';`
 - **Catalog:** a named group of schemas.

@@ -28,6 +28,10 @@ ALTER TABLE PROJECT ADD FOREIGN KEY(Dnum) REFERENCES DEPARTMENT(Dnumber);
 ALTER TABLE WORKS_ON ADD FOREIGN KEY(Essn) REFERENCES EMPLOYEE(Ssn), ADD FOREIGN KEY(Pno) REFERENCES PROJECT(Pnumber);
 ALTER TABLE DEPENDENT ADD FOREIGN KEY(Essn) REFERENCES EMPLOYEE(Ssn);`;
 
+// no schemas but an empty `public`, and an owner to give a schema to
+const EMPTY = `DO $$ DECLARE s text; BEGIN FOR s IN SELECT nspname FROM pg_namespace WHERE nspname !~ '^(pg_|information_schema$)' LOOP EXECUTE format('DROP SCHEMA %I CASCADE', s); END LOOP;
+  IF to_regrole('jsmith') IS NULL THEN CREATE ROLE jsmith; END IF; END $$; CREATE SCHEMA public;`;
+
 const TABLES = [...COMPANY.matchAll(/CREATE TABLE (\w+)/g)].map(x => x[1]), COLUMNS = [...new Set([...COMPANY.matchAll(/(\w+) (?:VARCHAR|INT|CHAR|DATE|DECIMAL)\b/g)].map(x => x[1]))];
 const SHAPE = Object.fromEntries([...COMPANY.matchAll(/CREATE TABLE (\w+)\((.*)\);/g)].map(([, t, c]) => [t, [...c.matchAll(/(?:^|,)(\w+) (?:VARCHAR|INT|CHAR|DATE|DECIMAL)/g)].map(x => x[1])]));      // { EMPLOYEE: ['Fname', ...] }
 const text = (v, type) => v === null ? 'NULL' : v instanceof Date ? v.toISOString().slice(0, 10) : type === 1700 ? String(Number(v)) : String(v).trimEnd();
@@ -38,10 +42,11 @@ export class Grader {
   // A fresh company database, so nothing the player did before can matter.
   // ponytail: a query that never ends would freeze the page; run PGlite in a worker if players ever hit that.
   async attempt(task, sql, also = '') {
-    const { pg } = this; await pg.exec('ROLLBACK'); await pg.exec('DISCARD ALL'); await pg.exec('DROP SCHEMA IF EXISTS public CASCADE; CREATE SCHEMA public;' + COMPANY + also);
+    const { pg } = this; await pg.exec('ROLLBACK'); await pg.exec('DISCARD ALL'); await pg.exec(EMPTY + COMPANY + also);
+    sql = sql.replace(/\b(AUTHORIZATION\s+)'(\w+)'/i, '$1$2');           // the slides write the owner in quotes, PostgreSQL does not
     if (/\bRECURSIVE\b[^]*\bUNION\s+ALL\b/i.test(sql)) return { error: 'Use UNION, not UNION ALL. With ALL it could repeat for ever.' };
     let names; if (task.kind === 'algebra') { try { ({ sql, names } = toSQL(sql, SHAPE)); } catch (e) { return { error: e.message }; } }
-    if (task.table) await pg.exec(`DROP TABLE ${task.table} CASCADE`);
+    if (task.table) await pg.exec(`DROP TABLE IF EXISTS ${task.table} CASCADE`);
     const read = r => ({ names: r.fields.map(f => f.name), rows: r.rows.map(row => row.map((v, i) => text(v, r.fields[i].dataTypeID))) }), query = async q => read((await pg.exec(q, { rowMode: 'array' })).at(-1));
     let out; try { out = await query(sql); } catch (e) { return { error: names ? e.code === '42883' ? 'You compare or count text and numbers together. Text needs quotes, numbers do not.' : 'Both sides need the same kind of values.' : plain(e, sql, TABLES, COLUMNS) }; }
     if (names) out.names = names;
@@ -67,7 +72,7 @@ export class Grader {
     const n = good.names.length; if (!mine.names.length) return 'That does not show any rows. Use SELECT.';
     if (mine.names.length !== n) return `Show ${n} column${n > 1 ? 's' : ''}, not ${mine.names.length}.`;
     const differs = any => orders(n).every(o => this.same(mine.rows.map(r => o.map(i => r[i])), good.rows, any));
-    if (!differs(!task.ordered)) return '';
+    if (!differs(!task.ordered)) return task.named && !mine.names.includes(task.named.toLowerCase()) ? `Right values. Now name the new column: AS ${task.named}` : '';
     if (mine.rows.length !== good.rows.length) return `You got ${mine.rows.length} row${mine.rows.length === 1 ? '' : 's'}. That is too ${mine.rows.length > good.rows.length ? 'many' : 'few'}.`;
     return differs(true) ? 'Right number of rows, wrong values.' : 'Right rows, wrong order.';
   }
