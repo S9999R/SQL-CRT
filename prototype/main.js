@@ -238,7 +238,10 @@ function aim(dt) {
 }
 
 // Old games moved in few steps a second. Jake, his words, your own body, the door and the light move in `motion` steps; what you do on the computer stays smooth.
-let motion = 24, moved = 0;
+let motion, moved = 0;
+const setMotion = smooth => { motion = smooth ? 1000 : 24; $('motion').textContent = 'Motion: ' + (smooth ? 'smooth' : 'retro'); };      // smooth: every frame the screen can show, 60 on most
+setMotion(lesson.saved.smooth); $('motion').onclick = () => { lesson.saved.smooth = !lesson.saved.smooth; setMotion(lesson.saved.smooth); lesson.save(); };
+for (const n of ['motion', 'mute']) $(n).onpointerdown = $(n).onmousedown = e => e.preventDefault();      // you keep typing where you were
 const atScreen = () => view === 'screen' && !intro && cam.pos.distanceTo(VIEWS.screen.pos) < 0.006;       // you have leaned in and hold still
 
 // The lamp stutters: a few uneven drops, then steady again. Shallow, and at most three dips, so it never strobes.

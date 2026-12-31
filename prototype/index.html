@@ -34,6 +34,7 @@ summary span{margin-left:auto;color:#a39c80;font-size:20px}
 #menu li button small{font-size:18px;color:#a39c80}
 nav{position:fixed;left:12px;right:12px;top:12px;display:flex;justify-content:space-between;pointer-events:none}
 nav button{pointer-events:auto}
+nav span{white-space:nowrap}
 button{font:inherit;font-size:22px;min-height:44px;padding:0 14px;color:#d9d3bd;background:#1a1b16;border:2px solid #55513f;cursor:pointer}
 button:hover{background:#2b2c23}
 button:focus-visible,summary:focus-visible{outline:3px solid #8dffae;outline-offset:-3px}
@@ -59,7 +60,8 @@ dialog button{width:100%}
 #cheat p{flex-basis:100%;margin:0;font:inherit;color:#8dffae}
 #menu li button:disabled{color:#8b8468;cursor:default;background:none}
 #load{position:fixed;inset:0;display:grid;place-content:center;background:#070806;font-size:28px;text-align:center}
-@media(max-width:640px){#menu{left:12px;top:auto;bottom:12px;transform:none;max-height:62%}#say{font-size:23px;bottom:46px}#menu:not([hidden])~#say{left:12px;right:12px;width:auto;top:70px;bottom:auto}#hint{font-size:19px}#title{font-size:56px}#symbols{bottom:auto;top:66px;left:12px;right:12px;gap:5px}#symbols button{width:calc((100% - 30px)/7)}}
+@media(max-width:640px){nav button{font-size:19px;padding:0 9px}#menu{left:12px;top:auto;bottom:12px;transform:none;max-height:62%}#say{font-size:23px;bottom:46px}#menu:not([hidden])~#say{left:12px;right:12px;width:auto;top:70px;bottom:auto}#hint{font-size:19px}#title{font-size:56px}#symbols{bottom:auto;top:66px;left:12px;right:12px;gap:5px}#symbols button{width:calc((100% - 30px)/7)}}
+@media(max-width:380px){nav{left:6px;right:6px}nav button{font-size:17px;padding:0 6px}}
 </style>
 <script type="importmap">{"imports":{"three":"./vendor/three/three.module.js"}}</script>
 </head>
@@ -69,7 +71,7 @@ dialog button{width:100%}
 <button id="enter" hidden>Open the door</button>
 <dialog id="computer" aria-labelledby="best"><form method="dialog"><h2 id="best">Best on a computer</h2><p>You type a lot in this game. For the best experience, open it on a computer with a keyboard.</p><button>Play on phone anyway</button></form></dialog>
 <dialog id="dead" aria-labelledby="died"><h2 id="died">You died</h2><p>Three mistakes. Your sub-levels are still done.</p><div><button id="again">Take the test again</button><button id="giveup">Back to the levels</button></div></dialog>
-<nav hidden><button id="levels">Levels</button><span id="move" hidden><button value="ArrowLeft" aria-label="Cursor left">&lt;</button> <button value="ArrowRight" aria-label="Cursor right">&gt;</button></span><button id="mute">Sound: on</button></nav>
+<nav hidden><button id="levels">Levels</button><span id="move" hidden><button value="ArrowLeft" aria-label="Cursor left">&lt;</button> <button value="ArrowRight" aria-label="Cursor right">&gt;</button></span><span><button id="motion">Motion: retro</button> <button id="mute">Sound: on</button></span></nav>
 <section id="menu" aria-label="Levels" hidden><h1>Where do you want to start?</h1><div id="cheat"><p id="codesays" role="status"></p><label for="code">Code</label><input id="code" autocomplete="off" autocapitalize="characters" spellcheck="false" maxlength="20"><button id="usecode">Enter</button></div></section>
 <section id="say" aria-label="Jake" hidden><h2>Jake</h2><p aria-live="polite"></p><div></div></section>
 <p id="hint" hidden></p>
