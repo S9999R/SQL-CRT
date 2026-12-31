@@ -107,7 +107,7 @@ addEventListener('keydown', e => {
   if ((e.ctrlKey || e.metaKey || e.altKey) && !word || !e.code || e.code === 'Tab') return;
   if (view === 'hall') { if (intro && !e.repeat) skip = true; return; }     // the door button handles its own keys
   if (lesson.busy || $('dead').open || $('computer').open) return;
-  if (e.code === 'Escape') { if ($('menu').hidden) go('seat'); else if (lesson.mode) toggleMenu(false); return; }
+  if (e.code === 'Escape') { if ($('menu').hidden) back(); else if (lesson.mode) { toggleMenu(false); back(); } return; }
   if (!$('menu').hidden || document.activeElement?.matches('button,summary') && /Enter|Space/.test(e.code)) return;
   if (e.key.length === 1 && view !== 'screen') go('screen');    // start typing and you lean in
   if (!e.repeat) press(e.code);                                 // holding a key down only clicks once, like a real one
@@ -145,7 +145,7 @@ canvas.addEventListener('pointerup', e => {
   if (view === 'hall') { if (intro) skip = true; return; }
   if (!seated()) return; const hit = under(e);
   if (hit?.startsWith('Key_')) { const c = hit.slice(4); tap(c); act(c, /^Key[A-Z]$/.test(c) ? c[3] : /^(Digit|Numpad)\d$/.test(c) ? c.slice(-1) : charOf[c] || ''); return; }
-  go(hit && hit !== view ? hit : 'seat');                       // pressing the same thing again leans back
+  if (hit && hit !== view) go(hit); else back();                // pressing the same thing again leans back
   if (view === 'screen' && e.pointerType !== 'mouse') $('kb').focus();
   if (view === 'jake') lesson.ask();
 });
@@ -153,6 +153,7 @@ canvas.addEventListener('pointerup', e => {
 // ---- moving between the chair, the screen and Jake
 const click = phone ? 'Tap' : 'Click';
 const HINTS = { seat: `${click} the screen to type. ${click} Jake for help.`, screen: phone ? 'Tap the screen again to lean back.' : 'Arrow keys move the cursor. Ctrl+Backspace deletes a word. Click the screen again to lean back.', jake: `${click} Jake again to turn away.` };
+const back = () => { go('seat'); lesson.resume(); };
 function go(to) {
   view = to; $('move').hidden = !phone || to !== 'screen'; look.yaw = look.pitch = 0; $('hint').textContent = HINTS[to]; quiet();
   if (to !== 'screen') $('kb').blur(); else if (phone) $('kb').focus();
@@ -160,9 +161,9 @@ function go(to) {
 
 // ---- Jake's text box: lines appear letter by letter, then its buttons
 let talk = null;
-function say(text, buttons, target = SCREEN) {
-  talk = { text, at: now }; $('say').hidden = false; $('say').children[1].textContent = '';
-  if (target) jake.gesture(now, Math.min(7, 1.5 + text.length / 28), target);
+function say(text, buttons, target = SCREEN, whole = false) {      // whole: no letter by letter
+  talk = whole ? null : { text, at: now }; $('say').hidden = false; $('say').children[1].textContent = whole ? text : '';
+  if (target && !whole) jake.gesture(now, Math.min(7, 1.5 + text.length / 28), target);
   $('say').children[2].replaceChildren(...Object.entries(buttons).map(([label, run]) => { const b = document.createElement('button'); b.textContent = label; b.onclick = run; return b; }));
   $('say').querySelector('button')?.focus({ preventScroll: true });
 }
@@ -187,7 +188,7 @@ for (const c of CHAPTERS) {
 const useCode = () => { $('codesays').textContent = lesson.enter($('code').value); $('code').value = ''; };
 $('usecode').onclick = useCode; $('code').onkeydown = e => { if (e.key === 'Enter') useCode(); };
 lesson.save();
-$('levels').onclick = () => { if (lesson.busy) return; if ($('menu').hidden) toggleMenu(true); else if (lesson.mode) { toggleMenu(false); go('seat'); } };
+$('levels').onclick = () => { if (lesson.busy) return; if ($('menu').hidden) toggleMenu(true); else if (lesson.mode) { toggleMenu(false); back(); } };
 $('dead').addEventListener('cancel', e => e.preventDefault());
 $('again').onclick = () => { $('dead').close(); sound.silence(false); lesson.begin(); };
 $('giveup').onclick = () => { $('dead').close(); sound.silence(false); lesson.leave(); toggleMenu(true); quiet(); };

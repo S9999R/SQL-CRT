@@ -21,7 +21,7 @@ Serve this folder over HTTP and open it (opening the file directly will not load
     pip install bpy==5.3.1
     python art/build_scene.py --out prototype/assets --samples 32
 
-Checks: `node test/levels.check.mjs` (every task and answer), `node test/algebra.check.mjs`, and in a browser with Playwright `node test/room.check.mjs [screenshot-folder]` (Chapter 6, death, phone) `node test/motion.check.mjs` (24 steps a second in the room, every frame on the computer) and `node test/chapters.check.mjs [screenshot-folder] [7,8,9,14] [phone]` (plays whole chapters)
+Checks: `node test/levels.check.mjs` (every task and answer), `node test/algebra.check.mjs`, and in a browser with Playwright `node test/room.check.mjs [screenshot-folder]` (Chapter 6, death, phone) `node test/motion.check.mjs` (24 steps a second in the room, every frame on the computer) and `node test/chapters.check.mjs [screenshot-folder] [6,7,8,9,14] [phone]` (plays whole chapters)
 
 Add `--only man,computer` to re-bake just those textures, or `--preview shot.png` for a quick still.
 Jake has two looks: `--look cowboy` (the default, used in the game) and `--look office` (the first design: shirt and tie).

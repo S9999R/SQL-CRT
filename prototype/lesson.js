@@ -23,21 +23,24 @@ export class Lesson {
   // ---- a sub-level
   open(chapter, i) { this.leave(); this.chapter = chapter; this.i = i; this.level = chapter.levels[i]; this.step = 0; this.explain(); }
   leave() { this.turn++; this.busy = this.ui.term.busy = false; if (this.mode === 'test') { this.ui.jake().hold(false); this.ui.jake().calmDown(); } this.mode = null; }
-  explain(page = 0) {
+  // again: he said this before, so his words are there at once
+  explain(page = 0, again = false) {
     const { ui, level } = this; ui.go('seat');                  // so the example and Jake are both in sight
-    if (!page) { this.mode = 'explain'; ui.term.load([`${this.number}.${this.i + 1}  ${level.name.toUpperCase()}`, '-'.repeat(41)], ['* EXAMPLE FOR THIS LESSON', ...level.show.split('\n'), '']); }
-    ui.say(level.explain[page], page < level.explain.length - 1 ? { Next: () => this.explain(page + 1) } : { 'Try it': () => this.practice(), Again: () => this.explain() });
+    this.page = page; if (!page && !again) { this.mode = 'explain'; ui.term.load([`${this.number}.${this.i + 1}  ${level.name.toUpperCase()}`, '-'.repeat(41)], ['* EXAMPLE FOR THIS LESSON', ...level.show.split('\n'), '']); }
+    ui.say(level.explain[page], page < level.explain.length - 1 ? { Next: () => this.explain(page + 1) } : { 'Try it': () => this.practice(), Again: () => this.explain() }, undefined, again);
   }
+  // back in the chair: what Jake was saying is still there
+  resume() { if (this.mode === 'explain') this.explain(this.page, true); else if (this.mode === 'done') this.next(true); }
   practice() {
     const { ui, level } = this, first = !Object.keys(this.saved.done).length && !this.step; this.mode = 'practice'; this.show(level.practice[this.step], `${this.number}.${this.i + 1}  YOUR TURN` + (level.practice.length > 1 ? `  ${this.step + 1}/${level.practice.length}` : ''));
     if (first) ui.say((this.task.kind === 'pick' ? 'Your turn. Type the letter of the right answer, then press Enter.' : 'Your turn. Type the command on the computer. End it with a semicolon, then press Enter.') + ' Mistakes are fine here: the command stays, so you only fix the wrong part.', { 'To the screen': () => ui.go('screen') }); else ui.go('screen');
   }
   show(task, title) { this.task = task; this.ui.term.load([title, ...sheet(task), '-'.repeat(41)], [], task.kind, task.pick?.length); }
   finish() { const d = this.saved.done[this.chapter.name] ||= []; if (!d.includes(this.i)) d.push(this.i); this.mode = 'done'; this.save(); this.next(); }
-  next() {
+  next(again) {
     const { ui, chapter } = this, i = [...chapter.levels.keys()].map(k => (this.i + 1 + k) % chapter.levels.length).find(k => !this.isDone(chapter, k)); ui.go('seat');
-    if (i === undefined) return ui.say(`Good. That was all of ${chapter.name}. Now I test you on it.`, { 'Take the test': () => this.test(chapter), 'Not yet': () => ui.go('seat') });
-    ui.say(`Good. Next: ${chapter.levels[i].name}.`, { Next: () => this.open(chapter, i), Levels: () => ui.menu() });
+    if (i === undefined) return ui.say(`Good. That was all of ${chapter.name}. Now I test you on it.`, { 'Take the test': () => this.test(chapter), 'Not yet': () => ui.go('seat') }, undefined, again);
+    ui.say(`Good. Next: ${chapter.levels[i].name}.`, { Next: () => this.open(chapter, i), Levels: () => ui.menu() }, undefined, again);
   }
   // when you turn to Jake
   ask() {
@@ -45,7 +48,8 @@ export class Lesson {
     if (!this.mode) return ui.say('Pick a level first.', { Levels: () => ui.menu() }, null);
     if (this.mode === 'test') return ui.say('No help in the test.', { 'To the screen': () => ui.go('screen') }, null);
     if (this.mode === 'done') return this.next();
-    ui.say('What do you need?', { ...(this.mode === 'explain' ? { 'Try it': () => this.practice() } : { Hint: () => ui.say(this.level.hint, { 'To the screen': () => ui.go('screen') }, null) }), Explain: () => this.explain(), Nothing: back }, null);
+    if (this.mode === 'explain') return ui.say('What do you need?', { 'Go on': () => this.resume(), 'Try it': () => this.practice(), 'Start over': () => this.explain() }, null);
+    ui.say('What do you need?', { Hint: () => ui.say(this.level.hint, { 'To the screen': () => ui.go('screen') }, null), Explain: () => this.explain(), Nothing: back }, null);
   }
 
   // ---- the test

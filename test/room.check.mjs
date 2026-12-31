@@ -29,7 +29,12 @@ async function play(name, options, walk, part) {
   const right = 'CREATE TABLE DEPT_LOCATIONS (Dnumber INT NOT NULL, Dlocation VARCHAR(15) NOT NULL);';
   if (part === 'learn') {
     await p.click('text=1. Create a table'); assert.ok(await p.isHidden('#menu')); await p.waitForTimeout(1500); assert.match(await p.evaluate(() => __proto.term.log[0]), /^\* EXAMPLE/, 'the example is marked'); await p.evaluate(() => __proto.go('screen')); await p.waitForTimeout(900); await shot('5-explain'); await p.evaluate(() => __proto.lesson.explain());
-    await p.click('text=Next'); await p.click('text=Next'); await p.click('text=Try it'); await p.click('text=To the screen'); await p.waitForTimeout(700); assert.equal(await is('view'), 'screen');
+    // looking at the screen, or into the menu, does not lose what Jake was saying
+    await p.click('text=Next'); const second = await p.evaluate(() => __proto.lesson.level.explain[1]), stays = async why => { assert.equal(await is('view'), 'seat', why); assert.ok(await p.isVisible('#say >> text=Next'), why); assert.equal(await p.textContent('#say p'), second, why); };
+    await p.waitForTimeout(700); await press(0, 1.1, -0.49); assert.equal(await is('view'), 'screen'); assert.ok(await p.isHidden('#say')); await p.waitForTimeout(700); await press(0, 1.1, -0.49); await stays('leaning back'); await shot('5-back');
+    await p.evaluate(() => __proto.go('screen')); await p.keyboard.press('Escape'); await stays('Escape'); await p.click('#levels'); await p.click('#levels'); await stays('closing the menu');
+    await p.waitForTimeout(900); await press(0.86, 1.3, -1.0); await says(/What do you need/); await p.click('text=Go on'); await stays('Go on'); await p.waitForTimeout(700);
+    await p.click('text=Next'); await p.click('text=Try it'); await p.click('text=To the screen'); await p.waitForTimeout(700); assert.equal(await is('view'), 'screen');
     assert.ok(await p.evaluate(async () => { const { sound } = __proto, a = sound.ctx.createAnalyser(), d = new Float32Array(2048); sound.humLevel.connect(a); await new Promise(r => setTimeout(r, 300)); a.getFloatTimeDomainData(d); sound.humLevel.disconnect(a); return sound.lamp.buffer?.duration > 12 && d.some(v => Math.abs(v) > 0.0005); }), 'the light hums');
     const motion = () => p.evaluate(() => [__proto.motion, document.getElementById('motion').textContent]), change = () => options.hasTouch ? p.tap('#motion') : p.click('#motion');
     assert.deepEqual(await motion(), [24, 'Motion: retro'], 'the game starts in 24 steps a second'); await change(); assert.deepEqual(await motion(), [1000, 'Motion: smooth']); assert.ok(await p.evaluate(() => JSON.parse(localStorage.getItem('sql-crt')).smooth), 'the choice is kept');
