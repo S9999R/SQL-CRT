@@ -237,7 +237,7 @@ function aim(dt) {
   camera.position.copy(cam.pos); if (!calm && zapped > 0) camera.position.add(V(Math.random() - 0.5, Math.random() - 0.5, 0).multiplyScalar(0.03 * zapped)); camera.fov = cam.fov; camera.updateProjectionMatrix(); camera.lookAt(cam.at);
 }
 
-// Old games moved in few steps a second. Jake, your own body, the door and the light move in MOTION steps; what you do on the computer stays smooth.
+// Old games moved in few steps a second. Jake, his words, your own body, the door and the light move in `motion` steps; what you do on the computer stays smooth.
 let motion = 24, moved = 0;
 const atScreen = () => view === 'screen' && !intro && cam.pos.distanceTo(VIEWS.screen.pos) < 0.006;       // you have leaned in and hold still
 
@@ -258,9 +258,9 @@ function frame(ms) {
     stutter(); zapped = Math.max(0, zapped - step / zapFor); const jolt = calm ? 0 : zapped;
     post.material.uniforms.zap.value = jolt; light.lamp.value = 1.25 * lamp * (1 - 0.5 * jolt); light.crt.value = 1.7 + 2 * jolt + (calm ? 0 : 0.05 * Math.sin(now * 11));
     jake.update(now, step, camera.position, calm);
+    if (talk) { const m = Math.min(60, motion), n = Math.floor(now * m) - Math.floor(talk.at * m); if (n <= talk.text.length + 20) $('say').children[1].textContent = calm ? talk.text : talk.text.slice(0, n); }
   }
   for (const k of Object.values(keys)) { const to = k.held ? 1 : 0; if (k.down !== to) { k.down += Math.sign(to - k.down) * Math.min(Math.abs(to - k.down), dt * 22); k.o.position.copy(k.y).addScaledVector(k.n, -0.0042 * k.down); } }
-  if (talk) { const n = Math.floor((now - talk.at) * 40); if (n <= talk.text.length + 20) $('say').children[1].textContent = calm ? talk.text : talk.text.slice(0, n); }
   glass.uniforms.sharp.value = 0; renderer.setRenderTarget(low); renderer.setClearColor(0x020302, 1); renderer.clear(); renderer.render(scene, camera);
   renderer.setRenderTarget(null); renderer.clear(); renderer.render(postScene, flat);
   // second pass: depth of everything, then the glass at full resolution

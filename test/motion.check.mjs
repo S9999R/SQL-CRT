@@ -24,4 +24,6 @@ n = await count(0.5, '__proto.go("screen")'); near(n.player, 24, 'leaning in');
 await p.evaluate(() => { for (let i = 0; i < 120; i++) tick(); });
 assert.ok(await p.evaluate(() => { const k = __proto.keys.KeyA, y = []; k.held = true; for (let i = 0; i < 3; i++) { tick(); y.push(k.down); } return y[0] > 0 && y[1] > y[0] && y[2] > y[1]; }), 'a key moves on every frame'); n = await count(1); near(n.jake, 24, 'Jake beside the screen');
 n = await count(1, '__proto.motion = 1000; __proto.go("jake")'); near(n.jake, 59, 'smooth Jake'); near(n.player, 59, 'smooth turning');
+const words = await p.evaluate(() => { __proto.motion = 24; const box = document.querySelector('#say p'), seen = []; __proto.lesson.ui.say('x'.repeat(200), {}); for (let i = 0; i < 60; i++) { tick(); seen.push(box.textContent.length); } return seen; }), grew = words.filter((n, i) => i && n !== words[i - 1]);
+near(grew.length, 24, 'Jake\'s words'); near(words.at(-1), 24, 'one letter a step');
 await browser.close(); server.close(); console.log('motion check passed');
