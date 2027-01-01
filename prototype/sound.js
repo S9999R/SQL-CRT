@@ -1,4 +1,4 @@
-// Nearly every sound is synthesised here. The hum of the light, the click of the gun and its shot are recordings: see README.md.
+// Nearly every sound is synthesised here. The hum of the light, the click of the gun, its shot and your breath after it are recordings: see README.md.
 import { bytes } from './bytes.js';
 function rng(seed) { return () => (seed = (seed * 16807) % 2147483647) / 2147483647; }
 
@@ -47,6 +47,7 @@ export class Sound {
     this.hum = c.createGain(); this.humLevel = c.createGain(); this.humLevel.gain.value = this.phone ? 0.254 : 0.046; this.hum.connect(this.humLevel).connect(this.out); this.hum.gain.setValueAtTime(0, c.currentTime); this.hum.gain.linearRampToValueAtTime(1, c.currentTime + 2);
     const lamp = this.lamp = c.createBufferSource(); lamp.loop = true; lamp.loopStart = 0.25; lamp.loopEnd = 0.25 + HUM / 48000; lamp.connect(this.hum);
     fetch('assets/hum.mp3').then(f => f.arrayBuffer()).then(b => c.decodeAudioData(b)).then(b => { lamp.buffer = b; lamp.start(0, 0.25); }).catch(() => { /* the room is only quieter without it */ });
+    fetch('assets/breath.mp3').then(f => f.arrayBuffer()).then(b => c.decodeAudioData(b)).then(b => { this.real.breath = b; }).catch(e => console.warn(e));
     for (const n of ['dry', 'shot']) bytes(`assets/${n}.wav.json`).then(b => c.decodeAudioData(b.buffer)).then(b => { this.real[n] = b; }).catch(e => console.warn(e));
     const osc = (type, f) => { const o = c.createOscillator(); o.type = type; o.frequency.value = f; return o; };
     const filter = (type, f, q = 0.7) => { const n = c.createBiquadFilter(); n.type = type; n.frequency.value = f; n.Q.value = q; return n; };
@@ -103,7 +104,7 @@ export class Sound {
   pat() { this.hit(240, 0.09, 0.55); }
   grab() { this.hit(1500, 0.05, 0.35, 0, 'bandpass'); this.hit(3400, 0.03, 0.30, 0.09, 'bandpass'); }
   cock() { this.hit(2400, 0.02, 0.5, 0, 'bandpass'); this.hit(1500, 0.03, 0.5, 0.07, 'bandpass'); }
-  // a real revolver: the hammer falls on a blank, or the gun goes off
+  // a recording. A real revolver: the hammer falls on a blank, or the gun goes off
   play(name, level) { if (!this.ctx || this.muted || !this.real[name]) return; const s = this.ctx.createBufferSource(), g = this.ctx.createGain(); s.buffer = this.real[name]; g.gain.value = level; s.connect(g); g.connect(this.out); g.connect(this.room); s.start(); }
   dry() { this.play('dry', 0.95); }
   shot() { this.play('shot', 1); }
@@ -111,7 +112,7 @@ export class Sound {
   slide() { for (let t = 0; t < 1.1; t += 0.05) this.hit(210 + Math.random() * 90, 0.07, 0.16 + Math.random() * 0.08, t, 'bandpass'); }      // the plate in the table
   // a needle: the click, the push into the arm, the hiss of what goes in, and the heart starts again
   needle() { this.hit(2700, 0.02, 0.7, 0, 'bandpass'); this.hit(190, 0.10, 1.2, 0.02); this.hit(4300, 0.55, 0.40, 0.10, 'highpass'); this.hit(1500, 0.03, 0.4, 0.62, 'bandpass'); for (const t of [0.72, 0.90]) this.hit(95, 0.18, 2.0, t); }
-  gasp() { for (let t = 0; t < 0.5; t += 0.03) this.hit(800 + 2400 * t, 0.07, 0.06 + 0.5 * t, t, 'bandpass'); for (let i = 0; i < 4; i++) for (const t of [0, 0.17]) this.hit(95, 0.16, 1.5 - 0.3 * i, 0.55 + 0.62 * i + t); this.tone('sine', 3100, 1.8, 0.012); }      // air, the heart, and ringing ears
+  gasp() { this.play('breath', 0.9); for (let i = 0; i < 4; i++) for (const t of [0, 0.17]) this.hit(95, 0.16, 1.5 - 0.3 * i, 0.55 + 0.62 * i + t); this.tone('sine', 3100, 1.8, 0.012); }      // air again, the heart, and ringing ears
   cut(on) { this.deaf = on; this.level(0.004); }      // everything off at once, also what still rings
   level(seconds) { if (this.ctx) this.out.gain.setTargetAtTime(this.deaf ? 0 : 0.9 * this.volume, this.ctx.currentTime, seconds); }
   silence(on) { if (this.ctx) { this.hum.disconnect(); if (!on) this.hum.connect(this.humLevel); } }

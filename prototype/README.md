@@ -31,6 +31,7 @@ Jake has two looks: `--look cowboy` (the default, used in the game) and `--look 
 `assets/hum.mp3` is cut from "Backrooms Ambience" by Resaural (CC0, freesound.org/s/626096). It repeats itself, so a new cut also needs a new `HUM` length in `sound.js`.
 `assets/dry.wav.json` is one click out of "Weapon_Revolver_DryFire_Mono" by Nox_Sound (CC0, freesound.org/s/540066), cut from 1.035 s to 1.455 s.
 `assets/shot.wav.json` is "357 Magnum Revolver Gunshot with Tail" by Shark_Anthony (CC0, freesound.org/s/683175), the first 1.7 s.
+`assets/breath.mp3` is "Gasp Inhale" by u3190 (CC0, freesound.org/s/169931), made 3 dB quieter.
 `assets/gun.json` and `gun.png` are made by `art/revolver.py` from "Low Poly Guns Pack" by Quaternius (CC0, opengameart.org/content/low-poly-guns-pack).
 `assets/bullet.json` and `bullet.png` are made by `art/bullet.py` from the .44 Magnum in "CC0 Flat Ammunition" by Pichuliru (CC0, opengameart.org/content/cc0-flat-ammunition).
 
