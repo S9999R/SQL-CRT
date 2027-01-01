@@ -14,7 +14,7 @@ async function play(name, options, walk, part) {
   if (options.hasTouch) { await shot('0-notice'); await p.tap('text=Play on phone anyway'); assert.ok(await p.isHidden('#computer')); }
   // walking in: how near the door comes to your eyes, in metres, while it is beside you
   await p.evaluate(() => { window.near = 9; const look = () => { const { door, camera } = __proto, eye = door.worldToLocal(camera.position.clone()); if (eye.x > -0.05 && eye.x < 0.93 && __proto.view === 'hall') near = Math.min(near, Math.abs(eye.z)); requestAnimationFrame(look); }; look(); });
-  await p.click('#enter');
+  await p.click('#enter'); assert.match(await p.innerText('#by'), /Mohammed Alrashdi/); assert.ok(await p.isVisible('#by'), 'the name stays on while you play');
   if (walk) { await p.waitForTimeout(900); await shot('2-door'); await p.waitForFunction(() => /Sit down/.test(document.querySelector('#say p').textContent)); await shot('2-sit'); await p.waitForSelector('#menu:not([hidden])'); const near = await p.evaluate(() => window.near); assert.ok(near > 0.25 && near < 2, `the door never goes through you: ${near}`); }
   await p.waitForSelector('#menu:not([hidden])', { timeout: 30000 }); assert.equal(await is('view'), 'seat'); await p.waitForTimeout(400); await shot('3-menu');
   await p.click('summary:has-text("Chapter 7")'); await p.click('summary:has-text("Chapter 6")');
