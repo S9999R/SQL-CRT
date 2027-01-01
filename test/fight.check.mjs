@@ -60,8 +60,14 @@ const parts = {
   },
   async win() {
     const { p, shot, f, wait, press, shoot, empty } = await play('win', desktop); await press('Skip the rules'); await f(() => { T.order = [false, false, true, true]; T.rand = 0.7; });      // he starts a load with a blank, so he never hits first
+    // the gun rocks on the table only with his hand on it, and the two move as one
+    await f(() => { const g = __proto.fight, up = g.update; T.rocks = 0; T.slip = 0; T.alone = 0; let first; g.update = function (...a) { up.apply(g, a); if (!g.on || !g.rock) { first = null; return; } T.rocks++; if (g.held !== 'jake') T.alone++; const e = g.jake.rightHand.clone().invert().multiply(g.gun.matrix).elements; first ||= [...e]; T.slip = Math.max(T.slip, ...e.map((v, i) => Math.abs(v - first[i]))); }; });
     for (let i = 1; i <= 3; i++) { await shoot('jake', true); await wait(n => __proto.fight.life?.jake === n, 3 - i); await shot('hit-' + i); if (i === 2) assert.ok(await f(() => __proto.fight.jake.lit), 'one life left: his eye turns red'); if (i < 3) await empty(); }
-    await wait(() => /You win/.test(document.querySelector('#say p').textContent)); assert.deepEqual(await f(() => __proto.lesson.saved.beaten), ['Chapter 14']); await shot('won'); await press('Fight again'); await wait(() => /We meet again/.test(T.said)); await p.close();
+    const { rocks, slip, alone } = await f(() => T); assert.ok(rocks && !alone && slip < 0.001, `the gun and his hand: ${rocks} frames, ${alone} alone, slip ${slip}`);
+    await p.waitForSelector('#won[open]'); assert.match(await p.textContent('#won'), /You win.*There will be future bosses for each chapter/); assert.deepEqual(await f(() => __proto.lesson.saved.beaten), ['Chapter 14']); assert.equal(await f(() => T.light), 0, 'the light is off'); await p.waitForTimeout(1500); assert.equal(await f(() => T.light), 0, 'and stays off'); await shot('won');
+    // closed: back at the door, and everything works from there again
+    await p.click('text=Continue'); assert.deepEqual(await f(() => [T.light, __proto.fight.on, __proto.view, document.querySelector('#menu').hidden, document.querySelector('nav').hidden, document.querySelector('#say').hidden]), [1, false, 'hall', true, true, true]); await p.waitForTimeout(600); await shot('door');
+    await p.click('text=Open the door'); await p.waitForSelector('#menu:not([hidden])'); assert.match(await p.textContent('.secret'), /Won$/); await p.waitForTimeout(600); await shot('again'); await p.click('.secret button'); await wait(() => /We meet again/.test(T.said)); await p.close();
   },
   async die() {
     const { p, shot, f, wait, press, shoot, empty } = await play('die', desktop); await press('Skip the rules'); await f(() => { T.order = [false, false, true, true]; T.rand = 0.7; });

@@ -29,12 +29,13 @@ export function keySample(rate, { up = false, size = 1, seed = 1 }) {
 const HUM = 575800;
 
 export class Sound {
-  constructor(phone = false) { this.phone = phone; this.muted = false; this.ctx = null; this.takes = {}; this.real = {}; }
+  get muted() { return !this.volume; }
+  constructor(phone = false) { this.phone = phone; this.volume = 1; this.ctx = null; this.takes = {}; this.real = {}; }
   start() {                                       // browsers only allow this from a key press or a tap
     if (this.ctx) { if (this.ctx.state !== 'running') this.ctx.resume(); return; }
     const C = window.AudioContext || window.webkitAudioContext; if (!C) return;
     const c = this.ctx = new C(), r = rng(99);
-    this.out = c.createGain(); this.out.gain.value = this.muted ? 0 : 0.9; this.out.connect(c.destination);
+    this.out = c.createGain(); this.out.gain.value = 0.9 * this.volume; this.out.connect(c.destination);
     const buf = (len, fn) => { const b = c.createBuffer(1, Math.floor(c.sampleRate * len), c.sampleRate), d = b.getChannelData(0); for (let i = 0; i < d.length; i++) d[i] = fn(i / c.sampleRate, i); return b; };
     this.room = c.createConvolver();              // a small, hard-walled room
     this.room.buffer = buf(0.28, t => (r() * 2 - 1) * Math.exp(-t / 0.055));
@@ -112,7 +113,7 @@ export class Sound {
   needle() { this.hit(2700, 0.02, 0.7, 0, 'bandpass'); this.hit(190, 0.10, 1.2, 0.02); this.hit(4300, 0.55, 0.40, 0.10, 'highpass'); this.hit(1500, 0.03, 0.4, 0.62, 'bandpass'); for (const t of [0.72, 0.90]) this.hit(95, 0.18, 2.0, t); }
   gasp() { for (let t = 0; t < 0.5; t += 0.03) this.hit(800 + 2400 * t, 0.07, 0.06 + 0.5 * t, t, 'bandpass'); for (let i = 0; i < 4; i++) for (const t of [0, 0.17]) this.hit(95, 0.16, 1.5 - 0.3 * i, 0.55 + 0.62 * i + t); this.tone('sine', 3100, 1.8, 0.012); }      // air, the heart, and ringing ears
   cut(on) { this.deaf = on; this.level(0.004); }      // everything off at once, also what still rings
-  level(seconds) { if (this.ctx) this.out.gain.setTargetAtTime(this.muted || this.deaf ? 0 : 0.9, this.ctx.currentTime, seconds); }
+  level(seconds) { if (this.ctx) this.out.gain.setTargetAtTime(this.deaf ? 0 : 0.9 * this.volume, this.ctx.currentTime, seconds); }
   silence(on) { if (this.ctx) { this.hum.disconnect(); if (!on) this.hum.connect(this.humLevel); } }
-  setMuted(m) { this.muted = m; this.level(0.02); }
+  setVolume(v) { this.volume = v; this.level(0.02); }
 }

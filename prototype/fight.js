@@ -12,7 +12,9 @@ const EYE = spot(0, FLOOR + 1.27, 1.80), CAMERA = { table: { pos: EYE, at: spot(
 // Jake's hands: where the wrist is, where the fingers point, where the thumb side points.
 // Crossed, as in art/fight_table.py: the left forearm lies above the right one with a finger of air between them and his jacket, the left hand rests on his right arm, the right hand is tucked under his left arm.
 const flat = s => ({ at: spot(0.200 * s, TOP + 0.046, 0.400), along: way(-0.42 * s, -0.05, 0.90), top: way(-s, 0, -0.4) });
+const LOW = 0.72;
 const POSE = { table: { L: flat(1), R: flat(-1) }, crossed: { L: { body: true, at: spot(-0.049, 1.277, 0.238), along: way(-0.441, -0.033, -0.092), top: way(-0.11, 0.98, 0.17), elbow: way(1.08, -0.97, 1.13) }, R: { body: true, at: spot(0.048, 1.178, 0.184), along: way(0.235, 0.043, -0.082), top: way(-0.10, 0.97, 0.21), elbow: way(-0.62, -1.22, 0.70) } }, show: { at: spot(-0.13, 1.27, 0.40), along: way(0.05, 1, 0.10), top: LEFT }, aim: { at: spot(-0.13, 1.37, 0.46) },
+  gun: { at: MIDDLE.clone().addScaledVector(FWD, -0.12).addScaledVector(LEFT, -0.10).add(V(0, 0.055, 0)), along: FWD.clone().addScaledVector(UP, -0.25).normalize(), top: LEFT },      // on the grip of the gun on the table. He only reaches it when he leans LOW
   dark: { L: { ...flat(1), at: spot(0.24, TOP + 0.10, 0.10) }, R: { ...flat(-1), at: spot(-0.24, TOP + 0.10, 0.10) } }, head: { at: spot(-0.335, 1.60, 0.10), along: way(1, 0.04, -0.12), top: way(0, 1, 0.1) }, load: { at: spot(-0.10, TOP + 0.17, 0.52), along: way(0.85, 0.25, 0.30), top: way(-0.25, 1, 0) } };
 // the gun when it is yours, seen from your eyes: x right, y up, -z ahead. `at` is its drum, the muzzle is 20 cm along. You do not see your hand
 const MINE = { hold: { at: V(0.042, -0.055, -0.30), along: V(-0.80, 0.58, -0.10), top: V(0.35, 0.45, 0.80) }, aim: { at: V(0.078, -0.066, -0.16), along: V(-0.055, 0.13, -1), top: V(0, 1, 0) }, head: { at: V(0, -0.118, -0.265), along: V(0, 0.35, 0.94), top: V(0, 1, 0) } };
@@ -102,7 +104,7 @@ export class Fight {
     this.score(); let turn = 'you';
     while (this.life.you && this.life.jake) { if (!this.live) await this.fill(); turn = await this.go(turn); }
     if (!this.life.you) return ui.die();
-    await this.wait(1.2); sound.lampOff(); sound.silence(true); ui.light(0); await this.wait(1.6); const c = this.chapter; sound.lampOn(); this.stop(); ui.won(c);
+    await this.wait(1.2); sound.lampOff(); sound.silence(true); ui.light(0); ui.lives.hidden = true; await this.wait(1.6); ui.won(this.chapter);      // it stays dark until the message is closed
   }
 
   // ---- the hole in the table: two halves sink a little and slide apart like doors, a bar lifts the gun up above them, they close under it, and the gun comes down on them
@@ -125,7 +127,7 @@ export class Fight {
     ui.sound.latch(); ui.sound.slide(); await this.tween(1.3, k => { this.up = high * k; }); ui.sound.latch();
     ui.say(`${COUNT[live]} live. ${COUNT[all - live]} blank.`, {}, null); await this.wait(2); ui.quiet(); ui.sound.slide(); await this.tween(0.7, k => { this.up = high * (1 - k); }); ui.sound.latch(); for (const b of shown) b.visible = false;      // four seconds in all
     this.view = CAMERA.table; await this.wait(0.5);
-    await this.arm('R', { at: MIDDLE.clone().addScaledVector(FWD, -0.20).add(V(0, 0.03, 0)), along: FWD, top: LEFT }, 0.4); ui.sound.grab(); this.held = 'jake'; await Promise.all([this.fold(jake.fingers, 'grip', 0.3), this.arm('R', POSE.load, 0.6), this.tween(0.6, k => { this.mix = k; })]);
+    await this.grab(0.55); await Promise.all([this.arm('R', POSE.load, 0.7), this.bow(0.06, 0.7), this.tween(0.7, k => { this.mix = k; })]);
     this.drum = kinds; this.shuffle(); await this.whirr(); this.score(); await this.putDown();
   }
   // the drum spins, and the hand that holds the gun shakes it
@@ -164,16 +166,20 @@ export class Fight {
     const c = this.choice, { ui } = this; if (c.hot === hot) return; c.hot = hot; if (hot) ui.sound.tick(0.35); if (c.step !== 'gun') return;
     if (hot) { ui.quiet(); ui.box.hidden = false; ui.box.classList.add('tip'); ui.box.children[1].textContent = "Revolver\nA blank on yourself skips Jake's turn."; ui.box.children[2].replaceChildren(); } else ui.quiet();
   }
+  bow(to, seconds) { const { jake } = this, from = jake.lean; return this.tween(seconds, k => { jake.lean = from + (to - from) * k; }); }
+  // his hand goes to the gun and closes round the grip
+  async grab(seconds) { await Promise.all([this.arm('R', POSE.gun, seconds), this.bow(LOW, seconds), this.fold(this.jake.fingers, 'grip', seconds)]); this.ui.sound.grab(); this.held = 'jake'; }
   // Jake picks the gun up and points it at you, or holds it to his own head
   async take(who) {
-    const { ui, jake } = this, at = MIDDLE.clone().addScaledVector(FWD, -0.20); this.view = CAMERA.jake; this.held = 'jake'; ui.sound.grab(); at.y += 0.03; await Promise.all([this.arm('R', { at, along: FWD, top: LEFT }, 0.45), this.fold(jake.fingers, 'grip', 0.45), this.tween(0.45, k => { jake.lean = 0.06 + 0.30 * k; })]);
-    const aim = who === 'jake' ? POSE.head : { at: POSE.aim.at, along: EYE.clone().sub(POSE.aim.at).add(V(0, -0.06, 0)).normalize(), top: UP }; await Promise.all([this.arm('R', aim, 0.7), this.tween(0.7, k => { this.mix = Math.min(1, k * 1.6); jake.lean = 0.36 - 0.32 * k; })]); await this.cock();
+    const { jake } = this; this.view = CAMERA.jake; await this.grab(0.55);
+    const aim = who === 'jake' ? POSE.head : { at: POSE.aim.at, along: EYE.clone().sub(POSE.aim.at).add(V(0, -0.06, 0)).normalize(), top: UP }; await Promise.all([this.arm('R', aim, 0.7), this.tween(0.7, k => { this.mix = Math.min(1, k * 1.6); }), this.bow(0.04, 0.7)]); await this.cock();
   }
   async putDown() {
     const { ui, jake } = this, who = this.held; ui.quiet(); this.view = CAMERA.table;
-    if (who === 'you') await this.tween(1, k => { this.mix = 1 - k; });      // you see it go all the way back
-    else { await Promise.all([this.arm('R', { at: MIDDLE.clone().addScaledVector(FWD, -0.20).add(V(0, 0.03, 0)), along: FWD, top: LEFT }, 0.6), this.tween(0.6, k => { this.mix = 1 - k; jake.lean = 0.04 + 0.30 * k; })]); await Promise.all([this.arm('R', POSE.table.R, 0.5), this.fold(jake.fingers, null, 0.4), this.tween(0.5, k => { jake.lean = 0.34 - 0.28 * k; })]); }
-    this.held = null; this.nerve = 0; ui.sound.pat(); await this.job(0.45, k => { this.rock = (1 - k) ** 2 * Math.sin(k * 5 * Math.PI); });      // it rocks a little on the table
+    if (who === 'you') { await this.tween(1, k => { this.mix = 1 - k; }); this.held = null; this.nerve = 0; ui.sound.pat(); return this.wait(0.45); }      // you see it go all the way back, and it lies still
+    await Promise.all([this.arm('R', POSE.gun, 0.7), this.bow(LOW, 0.7), this.tween(0.7, k => { this.mix = 1 - k; })]);
+    this.nerve = 0; ui.sound.pat(); await this.job(0.45, k => { this.rock = (1 - k) ** 2 * Math.sin(k * 5 * Math.PI); }); this.rock = 0;      // it meets the table and rocks a little, with his hand still on it: see update()
+    await Promise.all([this.arm('R', POSE.table.R, 0.5), this.fold(jake.fingers, null, 0.3), this.bow(0.06, 0.6)]); this.held = null;
   }
   async fire(at) {
     const { ui, jake } = this; ui.quiet(); ui.sound.shot(); if (!ui.calm) { ui.flash(); this.spark.visible = true; } this.life[at]--; this.score(); const dead = !this.life[at];
@@ -219,9 +225,12 @@ export class Fight {
     for (const j of [...this.jobs]) { if (!this.jobs.includes(j)) continue; const k = Math.min(1, (this.clock - j.from) / j.seconds); j.step?.(k); if (k >= 1) { this.jobs = this.jobs.filter(x => x !== j); j.done(); } }
     if (!this.inside) return; const { jake, gun, ui } = this, show = jake.reach.R, up = this.sway || 0, kick = this.kick || 0, his = this.held === 'jake'; for (const m of this.mats) m.color.setScalar(ui.lamp.value * 1.3);
     // fear: the hand stays where it is, but it trembles, fast and uneven, up and down and to the sides
-    const t = this.clock, tremble = n => ui.calm ? 0 : this.nerve * (0.65 + 0.35 * Math.sin(2.3 * t + n)) * (Math.sin(47 * t + 2 * n) + 0.6 * Math.sin(71 * t + 5 * n)), was = show.at.clone(), along = show.along; show.at.y += up;
+    const t = this.clock, tremble = n => ui.calm ? 0 : this.nerve * (0.65 + 0.35 * Math.sin(2.3 * t + n)) * (Math.sin(47 * t + 2 * n) + 0.6 * Math.sin(71 * t + 5 * n)), was = show.at.clone(), { along, top } = show; show.at.y += up;
     if (his) { show.at.addScaledVector(along, -0.09 * kick).add(V(tremble(1), tremble(2), tremble(3)).multiplyScalar(0.0022)); show.at.y += 0.05 * kick; if (kick) show.along = along.clone().addScaledVector(UP, 0.45 * kick).normalize(); }
-    jake.update(this.clock, dt, camera.position, ui.calm); show.at = was; show.along = along;
+    // on the table `lift` and `twist` are its rocking, and a hand on it does the same
+    const rest = MIDDLE.clone().addScaledVector(LEFT, -0.045), lift = 0.008 * Math.abs(this.rock), twist = new THREE.Quaternion().setFromAxisAngle(UP, 0.07 * this.rock);
+    if (his && this.rock) { show.at.sub(rest).applyQuaternion(twist).add(rest).addScaledVector(UP, lift); show.along = along.clone().applyQuaternion(twist); show.top = top.clone().applyQuaternion(twist); }
+    jake.update(this.clock, dt, camera.position, ui.calm); show.at = was; show.along = along; show.top = top;
     // your gun jumps with the shot. On a narrow phone it comes closer to the middle
     camera.updateMatrixWorld(); const m = this.mine, turn = v => v.applyQuaternion(camera.quaternion), at = m.at.clone(), side = Math.tan(THREE.MathUtils.degToRad(camera.fov / 2)) * camera.aspect * -at.z; at.x = Math.min(at.x, side * 0.62); if (camera.aspect < 1) at.multiplyScalar(1.5);
     const breath = ui.calm ? 0 : 1; at.add(V(0.0016 * tremble(1) + 0.0020 * breath * Math.sin(0.9 * t), 0.0020 * tremble(2) + 0.0030 * breath * Math.sin(1.7 * t) + 0.03 * kick, 0)).addScaledVector(m.along, -0.07 * kick); const ahead = turn(m.along.clone().add(V(0.010 * tremble(3), 0.012 * tremble(4), 0))).addScaledVector(UP, 0.7 * kick).normalize().negate(), right = turn(m.top.clone()).cross(ahead).normalize(), frame = new THREE.Matrix4().makeBasis(right, ahead.clone().cross(right), ahead).setPosition(at.applyMatrix4(camera.matrixWorld));
@@ -230,7 +239,7 @@ export class Fight {
     this.hole.value = +(this.sunk > 0); this.shaft.visible = this.sunk > 0; for (const o of this.doors) { o.position.set(0, -0.024 * this.sunk, 0).addScaledVector(RIGHT, o.side * (HATCH + 0.02) * this.slide); o.visible = this.sunk > 0; } this.bar.visible = this.lift !== 0; this.bar.position.copy(MIDDLE).setY(TOP + this.lift + 0.003); this.rack.position.y = TOP - 0.003 + this.up; this.rack.visible = this.up > 0;
     // the gun: on the table on its side, or in a hand, or on its way
     const to = LEFT, across = to.clone().cross(UP), lying = new THREE.Matrix4().makeBasis(UP.clone().negate(), across, to.clone().negate()); if (lying.determinant() < 0) lying.makeBasis(UP, across, to.clone().negate());
-    gun.visible = !this.bare; lying.setPosition(MIDDLE.clone().addScaledVector(to, -0.045).addScaledVector(UP, 0.05 * this.hover + 0.008 * Math.abs(this.rock) + this.lift)).multiply(new THREE.Matrix4().makeRotationX(0.07 * this.rock)); this.shade.position.copy(MIDDLE).setY(TOP + 0.004); this.shade.rotation.y = Math.atan2(to.x, to.z) + Math.PI / 2; this.shade.visible = this.mix < 0.3 && !this.bare && this.lift === 0;
+    gun.visible = !this.bare; lying.premultiply(new THREE.Matrix4().makeRotationFromQuaternion(twist)).setPosition(rest.addScaledVector(UP, 0.05 * this.hover + lift + this.lift)); this.shade.position.copy(MIDDLE).setY(TOP + 0.004); this.shade.rotation.y = Math.atan2(to.x, to.z) + Math.PI / 2; this.shade.visible = this.mix < 0.3 && !this.bare && this.lift === 0;
     if (this.held && this.mix > 0) { const hand = his ? jake.rightHand.multiply(jake.gunAt) : frame, p = V(), p2 = V(), r = new THREE.Quaternion(), r2 = r.clone(), one = V(); lying.decompose(p, r, one); hand.decompose(p2, r2, one); lying.compose(p.lerp(p2, this.mix).addScaledVector(UP, 0.07 * Math.sin(Math.PI * this.mix)), r.slerp(r2, this.mix), V(1, 1, 1)); }
     this.parts.drum.rotation.z = this.spun; this.parts.hammer.rotation.x = 0.62 * this.cocked; this.parts.trigger.rotation.x = -0.42 * this.pulled; gun.matrix.copy(lying); gun.matrixWorldNeedsUpdate = true; this.spark.position.set(0, 0.025, -0.24).applyMatrix4(lying);
   }

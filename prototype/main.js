@@ -187,7 +187,7 @@ const fight = new Fight({ sound, say, quiet, calm, manager: THREE.DefaultLoading
   light: v => { post.material.uniforms.on.value = v; document.body.classList.toggle('out', !v); }, flash: () => { zapped = 1; zapFor = 0.3; post.material.uniforms.tint.value.setRGB(.20, .13, .05); }, hurt: v => { post.material.uniforms.hurt.value = v; }, slam: v => { slam = v; },
   enter: c => { term.load(lesson.saved.passed.includes(c.name) ? [`${c.name.toUpperCase()} TEST`, '-'.repeat(41), 'ALL ANSWERS CORRECT.', 'YOU PASSED.'] : ['SECRET BOSS FIGHT', '-'.repeat(41)], []); go('seat'); $('hint').hidden = true; }, jump: v => { look.yaw = look.pitch = 0; cam.pos.copy(v.pos); cam.at.copy(v.at); },
   leave: () => { cam.pos.copy(VIEWS.jake.pos); cam.at.copy(VIEWS.jake.at); $('hint').hidden = !$('menu').hidden; }, die: () => die('Three bullets. That was your last life.', 'Fight again'),
-  won: c => { if (!lesson.saved.beaten.includes(c.name)) lesson.saved.beaten.push(c.name); lesson.save(); go('jake'); say('You win. The course is done.', { 'Fight again': () => fight.start(c, true), Levels: () => toggleMenu(true) }, null); } });
+  won: c => { if (!lesson.saved.beaten.includes(c.name)) lesson.saved.beaten.push(c.name); lesson.save(); $('won').showModal(); } });
 function row(list, label, run, state) {                         // state() -> [note, locked, current]
   const li = document.createElement('li'), b = document.createElement('button'), note = document.createElement('small'); b.append(label, note); b.onclick = run; li.append(b); list.append(li);
   rows.push(() => { const [text, locked, current] = state(); note.textContent = text; b.disabled = !!locked; if (current) b.setAttribute('aria-current', 'true'); else b.removeAttribute('aria-current'); });
@@ -205,13 +205,19 @@ const final = CHAPTERS.at(-1), secret = document.createElement('ol'); secret.cla
 row(secret, 'Secret boss fight', () => { toggleMenu(false); lesson.leave(); fight.start(final); }, () => lesson.saved.beaten.includes(final.name) ? ['Won'] : lesson.canFight(final) ? ['Open'] : [`Locked: finish all of ${final.name} and its test`, true]);
 lesson.save();
 $('levels').onclick = () => { if (fight.on) { fight.stop(); toggleMenu(true); quiet(); return; } if (lesson.busy) return; if ($('menu').hidden) toggleMenu(true); else if (lesson.mode) { toggleMenu(false); back(); } };
+// the fight is won and the message is closed: the light comes back, and you stand at the door again
+$('won').addEventListener('close', () => {
+  fight.stop(); lesson.leave(); term.load([], ['READY.', '']); go('hall'); cam.pos.copy(VIEWS.hall.pos); cam.at.copy(VIEWS.hall.at);
+  $('menu').hidden = document.querySelector('nav').hidden = true; $('title').hidden = $('enter').hidden = false; $('enter').focus();
+});
 $('dead').addEventListener('cancel', e => e.preventDefault());
 $('again').onclick = () => { $('dead').close(); sound.silence(false); if (fight.on) fight.start(fight.chapter, true); else lesson.begin(); };
 $('giveup').onclick = () => { $('dead').close(); sound.silence(false); fight.stop(); lesson.leave(); toggleMenu(true); quiet(); };
 addEventListener('click', () => { if (sound.ctx) sound.start(); });        // a phone pauses sound after a call or an app switch; any tap brings it back
 for (const b of $('move').children) { b.onpointerdown = e => e.preventDefault(); b.onclick = () => { tap(b.value); term.move(b.value); }; }      // phone keyboards have no arrows; keep theirs open
 for (const [s, word] of Object.entries(SYMBOLS)) { const b = document.createElement('button'); b.textContent = s; b.title = word === 'natural join' ? word : `${word} (or type the word)`; b.setAttribute('aria-label', word); b.onpointerdown = e => e.preventDefault(); b.onclick = () => { if (lesson.busy) return; tap('KeyX'); term.type(s + ' '); }; $('symbols').append(b); }
-$('mute').onclick = () => { sound.start(); sound.setMuted(!sound.muted); $('mute').textContent = 'Sound: ' + (sound.muted ? 'off' : 'on'); };
+const VOLUMES = [['normal', 1], ['low', 0.5], ['mute', 0]];       // half is 6 dB less
+$('mute').onclick = () => { const [name, volume] = VOLUMES[(VOLUMES.findIndex(v => v[1] === sound.volume) + 1) % VOLUMES.length]; sound.start(); sound.setVolume(volume); $('mute').textContent = 'Sound: ' + name; };
 
 // ---- walking in: [seconds, position, looking at]
 const WALK = [[0, VIEWS.hall.pos, VIEWS.hall.at], [0.9, V(0, 1.62, 3.45), V(0, 1.42, 0)], [2.7, V(-0.12, 1.62, 1.45), V(0.25, 1.33, -0.8)], [4.6, V(-0.14, 1.62, 1.38), V(0.45, 1.40, -0.9)], [5.3, V(-0.10, 1.55, 1.05), V(0.2, 0.95, -0.6)], [6.1, VIEWS.seat.pos, VIEWS.seat.at]];
