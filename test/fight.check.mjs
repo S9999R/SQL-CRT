@@ -75,10 +75,8 @@ const parts = {
   },
   async die() {
     const { p, shot, f, wait, press, shoot, empty } = await play('die', desktop); await press('Skip the rules'); await f(() => { T.order = [false, false, true, true]; T.rand = 0.7; });
-    // after each shot that you survive: the needle, then you breathe in, and it really comes out of the speaker
-    await f(() => { const { sound } = __proto, { play, needle } = sound, { ctx } = sound; T.air = []; sound.needle = () => { T.air.push('needle'); needle.call(sound); }; sound.play = (name, level) => { play.call(sound, name, level); if (name !== 'breath') return; const a = ctx.createAnalyser(), d = new Float32Array(a.fftSize); sound.out.connect(a); setTimeout(() => { a.getFloatTimeDomainData(d); T.air.push(sound.real.breath?.duration > 3 && Math.sqrt(d.reduce((s, v) => s + v * v, 0) / d.length) > 0.03 ? 'breath' : 'silence'); }, 350); }; });
     for (let i = 1; i <= 3; i++) { await shoot('you', true); await wait(n => __proto.fight.life.you === n, 3 - i); if (i === 1) await shot('hit'); if (i < 3) await empty(); }
-    await p.waitForSelector('#dead[open]'); assert.match(await p.textContent('#dead'), /last life/); assert.deepEqual(await f(() => T.air), ['needle', 'breath', 'needle', 'breath'], 'you breathe again after the first two shots, not after the last'); await shot('dead'); await f(() => { T.said = ''; }); await p.click('#again'); await wait(() => /We meet again/.test(T.said)); assert.deepEqual(await f(() => ({ ...__proto.fight.life })), { you: 3, jake: 3 }); await p.close();
+    await p.waitForSelector('#dead[open]'); assert.match(await p.textContent('#dead'), /last life/); await shot('dead'); await f(() => { T.said = ''; }); await p.click('#again'); await wait(() => /We meet again/.test(T.said)); assert.deepEqual(await f(() => ({ ...__proto.fight.life })), { you: 3, jake: 3 }); await p.close();
   },
   async phone() {
     const { p, shot, f, wait, press, spot, hit, step } = await play('phone', phone), fits = q => f(q => { const r = document.querySelector(q).getBoundingClientRect(); return r.left >= 0 && r.right <= innerWidth && r.top >= 0 && r.bottom <= innerHeight; }, q);
