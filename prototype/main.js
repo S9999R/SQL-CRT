@@ -144,7 +144,7 @@ const seated = () => ready && view !== 'hall' && $('menu').hidden && !lesson.bus
 canvas.addEventListener('pointerdown', e => { sound.start(); drag = { x: e.clientX, y: e.clientY, moved: 0 }; try { canvas.setPointerCapture(e.pointerId); } catch { /* already released */ } });
 const hand = (e, press) => fight.point(e.clientX / innerWidth * 2 - 1, 1 - e.clientY / canvas.clientHeight * 2, camera, press);      // on the table of the fight
 canvas.addEventListener('pointermove', e => {
-  if (!drag) { canvas.style.cursor = (fight.on ? hand(e) : seated() && under(e)) ? 'pointer' : 'default'; return; }
+  if (!drag || fight.on) { canvas.style.cursor = (fight.on ? hand(e) : seated() && under(e)) ? 'pointer' : 'default'; return; }      // in the fight you only choose: the view is fixed
   if (view === 'hall') return; const dx = e.clientX - drag.x, dy = e.clientY - drag.y; drag.x = e.clientX; drag.y = e.clientY; drag.moved += Math.abs(dx) + Math.abs(dy);
   const lim = view === 'seat' ? [1.9, 0.75] : [0.25, 0.2];
   look.yaw = THREE.MathUtils.clamp(look.yaw + dx * 0.0042, -lim[0], lim[0]); look.pitch = THREE.MathUtils.clamp(look.pitch + dy * 0.0035, -lim[1], lim[1]);
