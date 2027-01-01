@@ -40,7 +40,7 @@ The game:
 5. A live one costs one life, and the turn goes over. When it hits you there is a flash and, in the same moment, one quick shake while you still look ahead, then two seconds of black without any sound. Then a defibrillator charges and shocks you, you breathe in, and you are back: about five seconds in the dark.
 6. Blank on yourself: you go again, as often as it is blank. Blank on the other: the turn goes over. The same rules hold for Jake.
 7. No live one left: a new load.
-8. Jake is out of lives: the light goes off and stays off. On black, a message says that there will be future bosses for each chapter. When you close it, you stand at the door again, as at the start.
+8. Jake is out of lives: the light goes off and stays off. On black, a message says that there will be future bosses for each chapter, and new features in the boss fight. When you close it, you stand at the door again, as at the start.
 9. Jake talks only at the start and when he shows the bullets. Nobody says whose turn it is: when the camera looks down at the table, it is yours.
 
 Jake only knows what you know: how many of each are left. At half and half he guesses. With one life left, his eyes turn red.
