@@ -67,7 +67,11 @@ const parts = {
     await p.waitForSelector('#won[open]'); assert.match(await p.textContent('#won'), /You win.*There will be future bosses for each chapter/); assert.deepEqual(await f(() => __proto.lesson.saved.beaten), ['Chapter 14']); assert.equal(await f(() => T.light), 0, 'the light is off'); await p.waitForTimeout(1500); assert.equal(await f(() => T.light), 0, 'and stays off'); await shot('won');
     // closed: back at the door, and everything works from there again
     await p.click('text=Continue'); assert.deepEqual(await f(() => [T.light, __proto.fight.on, __proto.view, document.querySelector('#menu').hidden, document.querySelector('nav').hidden, document.querySelector('#say').hidden]), [1, false, 'hall', true, true, true]); await p.waitForTimeout(600); await shot('door');
-    await p.click('text=Open the door'); await p.waitForSelector('#menu:not([hidden])'); assert.match(await p.textContent('.secret'), /Won$/); await p.waitForTimeout(600); await shot('again'); await p.click('.secret button'); await wait(() => /We meet again/.test(T.said)); await p.close();
+    await p.click('text=Open the door'); await p.waitForSelector('#menu:not([hidden])'); assert.match(await p.textContent('.secret'), /Won$/); await p.waitForTimeout(600); await shot('again'); await p.click('.secret button'); await wait(() => /We meet again/.test(T.said)); 
+    // the code that clears everything: at the door as a new player, also after a reload
+    await p.click('#levels'); await f(() => { document.querySelector('#menu details').open = true; }); await p.click('#menu li button'); await f(() => __proto.go('screen')); await p.keyboard.type('drop progress;'); await p.keyboard.press('Enter');
+    const fresh = () => f(() => { const { done, passed, beaten, secret, open } = __proto.lesson.saved; return [done, passed, beaten, !!secret, !!open, __proto.view]; }), clean = [{}, [], [], false, false, 'hall']; assert.deepEqual(await fresh(), clean);
+    await p.click('text=Open the door'); await p.waitForSelector('#menu:not([hidden])'); assert.ok(await p.isDisabled('.secret button')); assert.match(await p.textContent('.secret'), /Locked/); await shot('fresh'); await p.reload(); await p.waitForFunction('window.__proto?.ready'); assert.deepEqual(await fresh(), clean); await p.close();
   },
   async die() {
     const { p, shot, f, wait, press, shoot, empty } = await play('die', desktop); await press('Skip the rules'); await f(() => { T.order = [false, false, true, true]; T.rand = 0.7; });

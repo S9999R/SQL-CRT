@@ -64,7 +64,7 @@ Jake only knows what you know: how many of each are left. At half and half he gu
 
 In the fight all words are plain, in Share Tech Mono, with a hard shadow and no box. Without a mouse: Enter takes the gun, the up and down arrows choose, Enter shoots.
 
-To try it at once, type a secret code on the computer in the room and press Enter: `DROP JAKE` opens the fight, `OPENTESTS` opens every test, and typed again locks them. They work in every sub-level of every chapter, while Jake explains or while you practise, with or without a semicolon; where you answer with a letter, type it while Jake explains. In a test they do nothing and are no mistake. Open any level first, because the computer only takes your keys then. The codes are in `code()` in `prototype/lesson.js`; nothing in the game shows them.
+To try it at once, type a secret code on the computer in the room and press Enter: `DROP JAKE` opens the fight, `OPENTESTS` opens every test, and typed again locks them. `DROP PROGRESS` clears everything you did and puts you back at the door, as a new player. They work in every sub-level of every chapter, while Jake explains or while you practise, with or without a semicolon; where you answer with a letter, type it while Jake explains. In a test they do nothing and are no mistake. Open any level first, because the computer only takes your keys then. The codes are in `code()` in `prototype/lesson.js`; nothing in the game shows them.
 
 ### The look, from real screenshots
 

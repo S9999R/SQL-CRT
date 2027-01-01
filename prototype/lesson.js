@@ -8,7 +8,7 @@ import { RAISE, WAVE } from './man.js';
 const LIVES = 3, wait = ms => new Promise(r => setTimeout(r, ms));
 
 export class Lesson {
-  constructor(ui) {                                             // ui: term, sound, jake(), say, quiet, go, menu, zap, die, fight, changed
+  constructor(ui) {                                             // ui: term, sound, jake(), say, quiet, go, menu, zap, die, fight, door, changed
     this.ui = ui; this.mode = null; this.busy = false; this.turn = 0; this.saved = { done: {}, passed: [], beaten: [] };
     try { Object.assign(this.saved, JSON.parse(localStorage.getItem('sql-crt') || '{}')); } catch { /* private window: progress lasts until the page closes */ }
     ui.term.onRun = sql => this.run(sql); ui.term.onCode = text => this.code(text);
@@ -21,7 +21,8 @@ export class Lesson {
   // They work in every sub-level, with or without a semicolon. In a test they do nothing, and are no mistake
   code(text) {
     const { saved } = this, word = text.replace(/;\s*$/, '').trim().replace(/\s+/g, ' ').toUpperCase();
-    if (!['OPENTESTS', 'DROP JAKE'].includes(word)) return ''; if (this.mode === 'test') return 'NOT IN THE TEST.';
+    if (!['OPENTESTS', 'DROP JAKE', 'DROP PROGRESS'].includes(word)) return ''; if (this.mode === 'test') return 'NOT IN THE TEST.';
+    if (word === 'DROP PROGRESS') { this.saved = { done: {}, passed: [], beaten: [], smooth: saved.smooth }; this.save(); this.ui.door(); return 'READY.'; }      // a new player
     if (word === 'DROP JAKE') saved.secret = true; else saved.open = !saved.open; this.save(); this.ui.sound.right();
     return word === 'DROP JAKE' ? 'SECRET BOSS FIGHT IS OPEN.' : saved.open ? 'ALL TESTS ARE OPEN.' : 'THE TESTS ARE LOCKED AGAIN.';
   }

@@ -182,7 +182,7 @@ function quiet() { talk = null; if ($('say').contains(document.activeElement)) d
 // ---- level menu
 function toggleMenu(open) { if (open) go('seat'); $('menu').hidden = !open; $('hint').hidden = open; $('levels').setAttribute('aria-expanded', open); }
 function die(how, again) { sound.silence(true); $('how').textContent = how; $('again').textContent = again; $('dead').showModal(); }
-const lesson = new Lesson({ term, sound, jake: () => jake, say, quiet, go, zap, menu: () => toggleMenu(true), die: () => die('Three mistakes. Your sub-levels are still done.', 'Take the test again'), fight: c => fight.start(c), changed: () => rows.forEach(r => r()) }), rows = [];
+const lesson = new Lesson({ term, sound, jake: () => jake, say, quiet, go, zap, menu: () => toggleMenu(true), die: () => die('Three mistakes. Your sub-levels are still done.', 'Take the test again'), fight: c => fight.start(c), door: toDoor, changed: () => rows.forEach(r => r()) }), rows = [];
 const fight = new Fight({ sound, say, quiet, calm, manager: THREE.DefaultLoadingManager, lamp: light.lamp, lives: $('lives'), box: $('say'),
   light: v => { post.material.uniforms.on.value = v; document.body.classList.toggle('out', !v); }, flash: () => { zapped = 1; zapFor = 0.3; post.material.uniforms.tint.value.setRGB(.20, .13, .05); }, hurt: v => { post.material.uniforms.hurt.value = v; }, slam: v => { slam = v; },
   enter: c => { term.load(lesson.saved.passed.includes(c.name) ? [`${c.name.toUpperCase()} TEST`, '-'.repeat(41), 'ALL ANSWERS CORRECT.', 'YOU PASSED.'] : ['SECRET BOSS FIGHT', '-'.repeat(41)], []); go('seat'); $('hint').hidden = true; }, jump: v => { look.yaw = look.pitch = 0; cam.pos.copy(v.pos); cam.at.copy(v.at); },
@@ -205,11 +205,12 @@ const final = CHAPTERS.at(-1), secret = document.createElement('ol'); secret.cla
 row(secret, 'Secret boss fight', () => { toggleMenu(false); lesson.leave(); fight.start(final); }, () => lesson.saved.beaten.includes(final.name) ? ['Won'] : lesson.canFight(final) ? ['Open'] : [`Locked: finish all of ${final.name} and its test`, true]);
 lesson.save();
 $('levels').onclick = () => { if (fight.on) { fight.stop(); toggleMenu(true); quiet(); return; } if (lesson.busy) return; if ($('menu').hidden) toggleMenu(true); else if (lesson.mode) { toggleMenu(false); back(); } };
-// the fight is won and the message is closed: the light comes back, and you stand at the door again
-$('won').addEventListener('close', () => {
+// you stand at the door again, as at the start: after the fight is won and its message closed, or after the code that clears everything
+function toDoor() {
   fight.stop(); lesson.leave(); term.load([], ['READY.', '']); go('hall'); cam.pos.copy(VIEWS.hall.pos); cam.at.copy(VIEWS.hall.at);
   $('menu').hidden = document.querySelector('nav').hidden = true; $('title').hidden = $('enter').hidden = false; $('enter').focus();
-});
+}
+$('won').addEventListener('close', toDoor);
 $('dead').addEventListener('cancel', e => e.preventDefault());
 $('again').onclick = () => { $('dead').close(); sound.silence(false); if (fight.on) fight.start(fight.chapter, true); else lesson.begin(); };
 $('giveup').onclick = () => { $('dead').close(); sound.silence(false); fight.stop(); lesson.leave(); toggleMenu(true); quiet(); };
