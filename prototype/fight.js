@@ -184,9 +184,9 @@ export class Fight {
   async fire(at) {
     const { ui, jake } = this; ui.quiet(); ui.sound.shot(); if (!ui.calm) { ui.flash(); this.spark.visible = true; } this.life[at]--; this.score(); const dead = !this.life[at];
     const kick = this.job(0.45, k => { this.kick = Math.sin(Math.min(1, k * 1.3) * Math.PI) * (1 - k * 0.4); this.pulled = Math.max(0, 2 - 3 * k) / 2; if (k > 0.2) this.spark.visible = false; }).then(() => { this.kick = 0; });
-    if (at === 'you') {      // the flash and, in the same moment, one quick shake while you still look ahead, then nothing at all for two seconds: no picture, no sound. Then a needle, and you are back
+    if (at === 'you') {      // the flash and, in the same moment, one quick shake while you still look ahead, then nothing at all for two seconds: no picture, no sound. Then a shock to the heart, and you are back
       await this.job(ui.calm ? 0.12 : 0.15, k => { if (!ui.calm) ui.slam(1 - 0.4 * k); ui.hurt(k); }); ui.slam(0); ui.light(0); ui.sound.cut(true); ui.lives.hidden = true; await Promise.all([kick, this.wait(2)]); ui.sound.silence(true); ui.sound.cut(false); if (dead) return;
-      ui.sound.needle(); await this.wait(1.1); ui.sound.gasp(); ui.sound.silence(false); this.score(); await this.tween(1.8, k => { ui.light(Math.min(1, k * 2.5)); ui.hurt(1 - k); });
+      ui.sound.shock(); await this.wait(2.8); ui.sound.gasp(); ui.sound.silence(false); this.score(); await this.tween(1.8, k => { ui.light(Math.min(1, k * 2.5)); ui.hurt(1 - k); });
     }
     else { await Promise.all([kick, this.tween(0.16, k => { jake.lean = 0.06 - 0.34 * k; jake.nod = -0.25 * k; })]); if (dead) { const drop = this.held === 'jake'; await Promise.all([...(drop ? [this.arm('R', POSE.table.R, 0.6), this.fold(jake.fingers, null, 0.4), this.tween(0.6, k => { this.mix = 1 - k; })] : []), this.tween(0.9, k => { jake.lean = -0.28 + 0.98 * k; jake.nod = -0.25 + 0.95 * k; })]); ui.sound.shut(); } else { if (jake.lit) ui.sound.eye(); await this.tween(0.8, k => { jake.lean = -0.28 + 0.34 * k; jake.nod = -0.25 * (1 - k); }); } }
     await this.wait(0.4);

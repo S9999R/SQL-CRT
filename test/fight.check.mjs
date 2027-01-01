@@ -75,8 +75,10 @@ const parts = {
   },
   async die() {
     const { p, shot, f, wait, press, shoot, empty } = await play('die', desktop); await press('Skip the rules'); await f(() => { T.order = [false, false, true, true]; T.rand = 0.7; });
+    // after each shot that you survive: the shock, then you breathe in, and both really come out of the speaker
+    await f(() => { const { sound } = __proto, { play } = sound, { ctx } = sound; T.air = []; sound.play = (name, level) => { play.call(sound, name, level); if (!['shock', 'breath'].includes(name)) return; const a = ctx.createAnalyser(), d = new Float32Array(a.fftSize), i = T.air.push('silence') - 1; sound.out.connect(a); setTimeout(() => { a.getFloatTimeDomainData(d); if (sound.real[name]?.duration > 3 && Math.sqrt(d.reduce((s, v) => s + v * v, 0) / d.length) > 0.02) T.air[i] = name; }, 350); }; });
     for (let i = 1; i <= 3; i++) { await shoot('you', true); await wait(n => __proto.fight.life.you === n, 3 - i); if (i === 1) await shot('hit'); if (i < 3) await empty(); }
-    await p.waitForSelector('#dead[open]'); assert.match(await p.textContent('#dead'), /last life/); await shot('dead'); await f(() => { T.said = ''; }); await p.click('#again'); await wait(() => /We meet again/.test(T.said)); assert.deepEqual(await f(() => ({ ...__proto.fight.life })), { you: 3, jake: 3 }); await p.close();
+    await p.waitForSelector('#dead[open]'); assert.match(await p.textContent('#dead'), /last life/); assert.deepEqual(await f(() => T.air), ['shock', 'breath', 'shock', 'breath'], 'you come back after the first two shots, not after the last'); await shot('dead'); await f(() => { T.said = ''; }); await p.click('#again'); await wait(() => /We meet again/.test(T.said)); assert.deepEqual(await f(() => ({ ...__proto.fight.life })), { you: 3, jake: 3 }); await p.close();
   },
   async phone() {
     const { p, shot, f, wait, press, spot, hit, step } = await play('phone', phone), fits = q => f(q => { const r = document.querySelector(q).getBoundingClientRect(); return r.left >= 0 && r.right <= innerWidth && r.top >= 0 && r.bottom <= innerHeight; }, q);
