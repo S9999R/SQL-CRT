@@ -2,13 +2,14 @@
 
 The SQL-CRT game so far. You walk in, Jake tells you to sit, and you pick a chapter. Chapters 6, 7, 8, 9 and 14 are playable:
 each sub-level is explained and then practised, and finishing all of them unlocks the chapter test.
-In the test every wrong answer is a shock and the third one kills you.
+In the test every wrong answer is a shock and the third one kills you. After the Chapter 14 test comes the last one: the fight with Jake, with one revolver (rules in `docs/chapter-plan.md`).
 
 - `levels.js`: the format of lessons and tasks, and Chapter 6. `chapter7.js`, `chapter8.js`, `chapter9.js`, `chapter14.js`: the other chapters
 - `lesson.js`: the flow (explain, practise, test, shock, death) and saved progress (in the browser)
 - `grader.js`: runs the player's SQL in PostgreSQL and compares results, not text
 - `algebra.js`: turns relational algebra into SQL, so any correct expression passes
 - `answers.js`: checks letter answers and written tables
+- `fight.js`: the fight with Jake
 - `errors.js`: turns database errors into plain words
 - `main.js`, `man.js`, `terminal.js`, `sound.js`: room, Jake, screen, sounds
 
@@ -21,12 +22,16 @@ Serve this folder over HTTP and open it (opening the file directly will not load
     pip install bpy==5.3.1
     python art/build_scene.py --out prototype/assets --samples 32
 
-Checks: `node test/levels.check.mjs` (every task and answer), `node test/algebra.check.mjs`, and in a browser with Playwright `node test/room.check.mjs [screenshot-folder]` (Chapter 6, death, phone) `node test/motion.check.mjs` (24 steps a second in the room, every frame on the computer) and `node test/chapters.check.mjs [screenshot-folder] [6,7,8,9,14] [phone]` (plays whole chapters)
+Checks: `node test/levels.check.mjs` (every task and answer), `node test/algebra.check.mjs`, and in a browser with Playwright `node test/room.check.mjs [screenshot-folder]` (Chapter 6, death, phone) `node test/motion.check.mjs` (24 steps a second in the room, every frame on the computer) and `node test/chapters.check.mjs [screenshot-folder] [6,7,8,9,14] [phone]` (plays whole chapters), and `node test/fight.check.mjs [screenshot-folder] [rules,win,die,phone]` (the boss fight)
 
 Add `--only man,computer` to re-bake just those textures, or `--preview shot.png` for a quick still.
 Jake has two looks: `--look cowboy` (the default, used in the game) and `--look office` (the first design: shirt and tie).
 `--portrait FOLDER` renders design pictures of Jake instead of baking.
-`vendor/` holds three.js 0.188.0 (MIT), the VT323 font (OFL-1.1), our own symbols font (`art/symbols.py`) and PGlite 0.6.4 (Apache-2.0 / PostgreSQL licence).
+`vendor/` holds three.js 0.188.0 (MIT), the VT323 and Share Tech Mono fonts (OFL-1.1), our own symbols font (`art/symbols.py`) and PGlite 0.6.4 (Apache-2.0 / PostgreSQL licence).
 `assets/hum.mp3` is cut from "Backrooms Ambience" by Resaural (CC0, freesound.org/s/626096). It repeats itself, so a new cut also needs a new `HUM` length in `sound.js`.
+`assets/dry.wav.json` is one click out of "Weapon_Revolver_DryFire_Mono" by Nox_Sound (CC0, freesound.org/s/540066), cut from 1.035 s to 1.455 s.
+`assets/shot.wav.json` is "357 Magnum Revolver Gunshot with Tail" by Shark_Anthony (CC0, freesound.org/s/683175), the first 1.7 s.
+`assets/gun.json` and `gun.png` are made by `art/revolver.py` from "Low Poly Guns Pack" by Quaternius (CC0, opengameart.org/content/low-poly-guns-pack).
+`assets/bullet.json` and `bullet.png` are made by `art/bullet.py` from the .44 Magnum in "CC0 Flat Ammunition" by Pichuliru (CC0, opengameart.org/content/cc0-flat-ammunition).
 
 Visitors of a shared page do not get `.glb` and `.data` files. So after a bake, and after an update of PGlite, run `node art/pack.mjs prototype/assets/*.glb` (or `prototype/vendor/pglite/pglite.data`): it turns them into `.json`, which everybody gets.

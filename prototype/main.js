@@ -6,6 +6,7 @@ import { Jake } from './man.js';
 import { CHAPTERS } from './levels.js';
 import { SYMBOLS } from './algebra.js';
 import { Lesson } from './lesson.js';
+import { Fight } from './fight.js';
 
 const $ = id => document.getElementById(id), canvas = $('view');
 const calm = matchMedia('(prefers-reduced-motion: reduce)').matches, phone = matchMedia('(hover:none) and (pointer:coarse)').matches;
@@ -38,13 +39,13 @@ const low = new THREE.WebGLRenderTarget(8, 8, { type: THREE.HalfFloatType, minFi
 const light = { lamp: { value: 1.25 }, crt: { value: 1.7 } };
 
 const post = new THREE.Mesh(new THREE.PlaneGeometry(2, 2), new THREE.ShaderMaterial({
-  depthTest: false, depthWrite: false, uniforms: { t: { value: low.texture }, size: { value: new THREE.Vector2() }, zap: { value: 0 } },
+  depthTest: false, depthWrite: false, uniforms: { t: { value: low.texture }, size: { value: new THREE.Vector2() }, zap: { value: 0 }, hurt: { value: 0 }, tint: { value: new THREE.Color(.16, .24, .34) }, on: { value: 1 } },
   vertexShader: 'varying vec2 u; void main(){ u=uv; gl_Position=vec4(position.xy,0.,1.); }',
-  fragmentShader: `varying vec2 u; uniform sampler2D t; uniform vec2 size; uniform float zap;
+  fragmentShader: `varying vec2 u; uniform sampler2D t; uniform vec2 size; uniform float zap,hurt,on; uniform vec3 tint;
     float bayer(vec2 p){ p=floor(mod(p,4.)); vec2 a=mod(p,2.), b=floor(p/2.); 
       float x=mod(a.x+a.y,2.)*2.+a.y, y=mod(b.x+b.y,2.)*2.+b.y; return (x*4.+y+.5)/16.; }
-    void main(){ vec3 c=texture2D(t,u).rgb; c+=vec3(.16,.24,.34)*zap*(.35+c*3.); c=c/(1.+c*.22);
-      vec2 d=u-.5; c*=1.-dot(d,d)*.9;
+    void main(){ vec3 c=texture2D(t,u).rgb; c+=tint*zap*(.35+c*3.); c=c/(1.+c*.22);
+      vec2 d=u-.5; c*=1.-dot(d,d)*.9; c=mix(c,vec3(.16,.006,.004),hurt*min(1.,.10+dot(d,d)*2.4))*on;
       c=pow(max(c,0.),vec3(1./2.2)); c=floor(c*40.+bayer(u*size))/40.;       // few colours, dithered
       gl_FragColor=vec4(c,1.); }`,
 }));
@@ -113,6 +114,7 @@ addEventListener('keydown', e => {
   const word = (e.ctrlKey || e.altKey) && !e.metaKey && /^(Backspace|Delete)$/.test(e.code);      // Alt is what a Mac uses
   if ((e.ctrlKey || e.metaKey || e.altKey) && !word || !e.code || e.code === 'Tab') return;
   if (view === 'hall') { if (intro && !e.repeat) skip = true; return; }     // the door button handles its own keys
+  if (fight.on) return fight.key(e);
   if (lesson.busy || $('dead').open || $('computer').open) return;
   if (e.code === 'Escape') { if ($('menu').hidden) back(); else if (lesson.mode) { toggleMenu(false); back(); } return; }
   if (!$('menu').hidden || document.activeElement?.matches('button,summary') && /Enter|Space/.test(e.code)) return;
@@ -138,10 +140,11 @@ function under(e) {
   ray.setFromCamera(new THREE.Vector2(e.clientX / innerWidth * 2 - 1, 1 - e.clientY / canvas.clientHeight * 2), camera);
   return ray.intersectObjects([...zones, ...(view === 'seat' ? Object.values(keys).map(k => k.o) : [])], false)[0]?.object.name;
 }
-const seated = () => ready && view !== 'hall' && $('menu').hidden && !lesson.busy;
+const seated = () => ready && view !== 'hall' && $('menu').hidden && !lesson.busy && !fight.on;
 canvas.addEventListener('pointerdown', e => { sound.start(); drag = { x: e.clientX, y: e.clientY, moved: 0 }; try { canvas.setPointerCapture(e.pointerId); } catch { /* already released */ } });
+const hand = (e, press) => fight.point(e.clientX / innerWidth * 2 - 1, 1 - e.clientY / canvas.clientHeight * 2, camera, press);      // on the table of the fight
 canvas.addEventListener('pointermove', e => {
-  if (!drag) { canvas.style.cursor = seated() && under(e) ? 'pointer' : 'default'; return; }
+  if (!drag) { canvas.style.cursor = (fight.on ? hand(e) : seated() && under(e)) ? 'pointer' : 'default'; return; }
   if (view === 'hall') return; const dx = e.clientX - drag.x, dy = e.clientY - drag.y; drag.x = e.clientX; drag.y = e.clientY; drag.moved += Math.abs(dx) + Math.abs(dy);
   const lim = view === 'seat' ? [1.9, 0.75] : [0.25, 0.2];
   look.yaw = THREE.MathUtils.clamp(look.yaw + dx * 0.0042, -lim[0], lim[0]); look.pitch = THREE.MathUtils.clamp(look.pitch + dy * 0.0035, -lim[1], lim[1]);
@@ -150,6 +153,7 @@ canvas.addEventListener('pointercancel', () => { drag = null; });
 canvas.addEventListener('pointerup', e => {
   const tapped = drag && drag.moved < 8; drag = null; if (!tapped) return;
   if (view === 'hall') { if (intro) skip = true; return; }
+  if (fight.on) { hand(e, true); return; }
   if (!seated()) return; const hit = under(e);
   if (hit?.startsWith('Key_')) { const c = hit.slice(4); tap(c); act(c, /^Key[A-Z]$/.test(c) ? c[3] : /^(Digit|Numpad)\d$/.test(c) ? c.slice(-1) : charOf[c] || ''); return; }
   if (hit && hit !== view) go(hit); else back();                // pressing the same thing again leans back
@@ -169,7 +173,7 @@ function go(to) {
 // ---- Jake's text box: lines appear letter by letter, then its buttons
 let talk = null;
 function say(text, buttons, target = SCREEN, whole = false) {      // whole: no letter by letter
-  talk = whole ? null : { text, at: now }; $('say').hidden = false; $('say').children[1].textContent = whole ? text : '';
+  talk = whole ? null : { text, at: now }; $('say').hidden = false; $('say').classList.remove('tip'); $('say').children[1].textContent = whole ? text : '';
   if (target && !whole) jake.gesture(now, Math.min(7, 1.5 + text.length / 28), target);
   $('say').children[2].replaceChildren(...Object.entries(buttons).map(([label, run]) => { const b = document.createElement('button'); b.textContent = label; b.onclick = run; return b; }));
   $('say').querySelector('button')?.focus({ preventScroll: true });
@@ -177,28 +181,38 @@ function say(text, buttons, target = SCREEN, whole = false) {      // whole: no 
 function quiet() { talk = null; $('say').hidden = true; }
 // ---- level menu
 function toggleMenu(open) { if (open) go('seat'); $('menu').hidden = !open; $('hint').hidden = open; $('levels').setAttribute('aria-expanded', open); }
-const lesson = new Lesson({ term, sound, jake: () => jake, say, quiet, go, zap, menu: () => toggleMenu(true), die: () => { sound.silence(true); $('dead').showModal(); }, changed: () => rows.forEach(r => r()) }), rows = [];
+function die(how, again) { sound.silence(true); $('how').textContent = how; $('again').textContent = again; $('dead').showModal(); }
+const lesson = new Lesson({ term, sound, jake: () => jake, say, quiet, go, zap, menu: () => toggleMenu(true), die: () => die('Three mistakes. Your sub-levels are still done.', 'Take the test again'), fight: c => fight.start(c), changed: () => rows.forEach(r => r()) }), rows = [];
+const fight = new Fight({ sound, say, quiet, calm, manager: THREE.DefaultLoadingManager, lamp: light.lamp, lives: $('lives'), box: $('say'),
+  light: v => { post.material.uniforms.on.value = v; document.body.classList.toggle('out', !v); }, flash: () => { zapped = 1; zapFor = 0.3; post.material.uniforms.tint.value.setRGB(.20, .13, .05); }, hurt: v => { post.material.uniforms.hurt.value = v; }, slam: v => { slam = v; },
+  enter: c => { term.load([`${c.name.toUpperCase()} TEST`, '-'.repeat(41), 'ALL ANSWERS CORRECT.', 'YOU PASSED.'], []); go('seat'); $('hint').hidden = true; }, jump: v => { look.yaw = look.pitch = 0; cam.pos.copy(v.pos); cam.at.copy(v.at); },
+  leave: () => { cam.pos.copy(VIEWS.jake.pos); cam.at.copy(VIEWS.jake.at); $('hint').hidden = !$('menu').hidden; }, die: () => die('Three bullets. That was your last life.', 'Fight again'),
+  won: c => { if (!lesson.saved.beaten.includes(c.name)) lesson.saved.beaten.push(c.name); lesson.save(); go('jake'); say('You win. The course is done.', { 'Fight again': () => fight.start(c, true), Levels: () => toggleMenu(true) }, null); } });
 function row(list, label, run, state) {                         // state() -> [note, locked, current]
   const li = document.createElement('li'), b = document.createElement('button'), note = document.createElement('small'); b.append(label, note); b.onclick = run; li.append(b); list.append(li);
   rows.push(() => { const [text, locked, current] = state(); note.textContent = text; b.disabled = !!locked; if (current) b.setAttribute('aria-current', 'true'); else b.removeAttribute('aria-current'); });
 }
-for (const c of CHAPTERS) {
+function section(name, about) {
   const d = document.createElement('details'), list = document.createElement('ol'); d.name = 'chapter';     // same name: opening one closes the others
-  const s = document.createElement('summary'), topic = document.createElement('span'); topic.textContent = c.topic; s.append(c.name, topic); d.append(s, list);
+  const s = document.createElement('summary'), topic = document.createElement('span'); topic.textContent = about; s.append(name, topic); d.append(s, list); $('menu').insertBefore(d, $('cheat')); return list;
+}
+for (const c of CHAPTERS) {
+  const list = section(c.name, c.topic);
   c.levels.forEach((l, i) => row(list, `${i + 1}. ${l.name || l}`, () => {
     if (!l.show) return say(`${c.name} is not ready yet. Start with Chapter 6.`, { OK: quiet }, null);
     toggleMenu(false); lesson.open(c, i); lesson.save();
   }, () => [!l.show ? 'Soon' : lesson.isDone(c, i) ? 'Done' : '', false, lesson.mode && lesson.level === l]));
   row(list, 'Test', () => { toggleMenu(false); lesson.test(c); }, () => lesson.saved.passed.includes(c.name) ? ['Passed'] : lesson.canTest(c) ? ['Ready'] : [`Locked: finish all ${c.levels.length} first`, true]);
-  $('menu').insertBefore(d, $('cheat'));
 }
+const final = CHAPTERS.at(-1);                                   // the fight is the end of the course
+row(section('Boss fight', 'The last one'), 'Fight Jake', () => { toggleMenu(false); lesson.leave(); fight.start(final); }, () => lesson.saved.beaten.includes(final.name) ? ['Won'] : lesson.canFight(final) ? ['Ready'] : [`Locked: pass the ${final.name} test first`, true]);
 const useCode = () => { $('codesays').textContent = lesson.enter($('code').value); $('code').value = ''; };
 $('usecode').onclick = useCode; $('code').onkeydown = e => { if (e.key === 'Enter') useCode(); };
 lesson.save();
-$('levels').onclick = () => { if (lesson.busy) return; if ($('menu').hidden) toggleMenu(true); else if (lesson.mode) { toggleMenu(false); back(); } };
+$('levels').onclick = () => { if (fight.on) { fight.stop(); toggleMenu(true); quiet(); return; } if (lesson.busy) return; if ($('menu').hidden) toggleMenu(true); else if (lesson.mode) { toggleMenu(false); back(); } };
 $('dead').addEventListener('cancel', e => e.preventDefault());
-$('again').onclick = () => { $('dead').close(); sound.silence(false); lesson.begin(); };
-$('giveup').onclick = () => { $('dead').close(); sound.silence(false); lesson.leave(); toggleMenu(true); quiet(); };
+$('again').onclick = () => { $('dead').close(); sound.silence(false); if (fight.on) fight.start(fight.chapter, true); else lesson.begin(); };
+$('giveup').onclick = () => { $('dead').close(); sound.silence(false); fight.stop(); lesson.leave(); toggleMenu(true); quiet(); };
 addEventListener('click', () => { if (sound.ctx) sound.start(); });        // a phone pauses sound after a call or an app switch; any tap brings it back
 for (const b of $('move').children) { b.onpointerdown = e => e.preventDefault(); b.onclick = () => { tap(b.value); term.move(b.value); }; }      // phone keyboards have no arrows; keep theirs open
 for (const [s, word] of Object.entries(SYMBOLS)) { const b = document.createElement('button'); b.textContent = s; b.title = word === 'natural join' ? word : `${word} (or type the word)`; b.setAttribute('aria-label', word); b.onpointerdown = e => e.preventDefault(); b.onclick = () => { if (lesson.busy) return; tap('KeyX'); term.type(s + ' '); }; $('symbols').append(b); }
@@ -232,7 +246,7 @@ addEventListener('resize', resize); visualViewport?.addEventListener('resize', r
 
 const cam = { pos: VIEWS.hall.pos.clone(), at: VIEWS.hall.at.clone(), fov: 50 }, rad = THREE.MathUtils.degToRad;
 function aim(dt) {
-  const v = VIEWS[view], k = calm ? 1 : 1 - Math.exp(-dt * 5);
+  const v = fight.inside ? fight.view : VIEWS[view], k = calm ? 1 : 1 - Math.exp(-dt * 5);
   if (intro) walk();
   if (!intro && view !== 'hall') {
     const d = v.at.clone().sub(v.pos); if (view === 'seat' && camera.aspect < 0.8) d.y -= 0.24;      // tall phones: less ceiling
@@ -243,14 +257,15 @@ function aim(dt) {
   const need = 2 * Math.atan(Math.tan(rad(v.wide) / 2) / camera.aspect) * 180 / Math.PI;       // keep the subject in frame on tall phones
   cam.fov += (Math.min(96, Math.max(v.fov, need)) - cam.fov) * k;
   camera.position.copy(cam.pos); if (!calm && zapped > 0) camera.position.add(V(Math.random() - 0.5, Math.random() - 0.5, 0).multiplyScalar(0.03 * zapped)); camera.fov = cam.fov; camera.updateProjectionMatrix(); camera.lookAt(cam.at);
+  if (slam) { const r = n => (Math.random() - 0.5) * n * slam; camera.translateX(r(0.05)); camera.translateY(r(0.05)); camera.rotateX(r(0.09)); camera.rotateY(r(0.09)); camera.rotateZ(r(0.05)); }      // you are hit: a quick shake round the same view, never away from it
 }
 
-// Old games moved in few steps a second. Jake, his words, your own body, the door and the light move in `motion` steps; what you do on the computer stays smooth.
-let motion, moved = 0;
+// Old games moved in few steps a second. Jake, his words, your own body, the fight, the door and the light move in `motion` steps; what you do on the computer stays smooth.
+let motion, moved = 0, owed = 0;
 const setMotion = smooth => { motion = smooth ? 1000 : 24; $('motion').textContent = 'Motion: ' + (smooth ? 'smooth' : 'retro'); };      // smooth: every frame the screen can show, 60 on most
 setMotion(lesson.saved.smooth); $('motion').onclick = () => { lesson.saved.smooth = !lesson.saved.smooth; setMotion(lesson.saved.smooth); lesson.save(); };
 for (const n of ['motion', 'mute']) $(n).onpointerdown = $(n).onmousedown = e => e.preventDefault();      // you keep typing where you were
-const atScreen = () => view === 'screen' && !intro && cam.pos.distanceTo(VIEWS.screen.pos) < 0.006;       // you have leaned in and hold still
+const atScreen = () => view === 'screen' && !intro && !fight.inside && cam.pos.distanceTo(VIEWS.screen.pos) < 0.006;       // you have leaned in and hold still
 
 // The lamp stutters: a few uneven drops, then steady again. Shallow, and at most three dips, so it never strobes.
 let now = 0, last = 0, flick = [], next = 5, lamp = 1;
@@ -259,21 +274,22 @@ function stutter() {
   while (flick.length && now >= flick[0][0]) { const level = flick.shift()[1]; if (!calm) lamp = level; sound.flicker(level === 1 ? 1 : 0); }
 }
 // A shock: one jolt of light that fades, never a strobe. With reduced motion there is no flash or shaking, only the sound.
-let zapped = 0, zapFor = 1;
-function zap(seconds) { zapped = 1; zapFor = seconds; sound.zap(seconds); }
+let zapped = 0, zapFor = 1, slam = 0;
+function zap(seconds) { zapped = 1; zapFor = seconds; post.material.uniforms.tint.value.setRGB(.16, .24, .34); sound.zap(seconds); }
 function frame(ms) {
-  requestAnimationFrame(frame); const t = ms / 1000, dt = Math.min(0.05, t - last); last = t; now += dt; if (!ready) return;
-  const step = Math.floor(now * motion) !== Math.floor((now - dt) * motion) ? now - moved : 0; if (step) moved = now;
-  if (step || atScreen()) aim(atScreen() ? dt : step); $('symbols').hidden = view !== 'screen' || term.kind !== 'algebra'; if (term.draw(now)) glassTex.needsUpdate = true; glass.uniforms.time.value = calm ? 0 : now;
+  requestAnimationFrame(frame); const t = ms / 1000, real = t - last, dt = Math.min(0.05, real); last = t; now += dt; if (!ready) return;
+  const step = Math.floor(now * motion) !== Math.floor((now - dt) * motion) ? now - moved : 0; owed += Math.min(1, real);      // the fight keeps real time, also on a slow computer
+  if (step) { moved = now; fight.update(owed, camera); owed = 0; } if (step || atScreen()) aim(atScreen() ? dt : step); $('symbols').hidden = view !== 'screen' || term.kind !== 'algebra'; if (term.draw(now)) glassTex.needsUpdate = true; glass.uniforms.time.value = calm ? 0 : now;
   if (step) {
     stutter(); zapped = Math.max(0, zapped - step / zapFor); const jolt = calm ? 0 : zapped;
     post.material.uniforms.zap.value = jolt; light.lamp.value = 1.25 * lamp * (1 - 0.5 * jolt); light.crt.value = 1.7 + 2 * jolt + (calm ? 0 : 0.05 * Math.sin(now * 11));
-    jake.update(now, step, camera.position, calm);
+    if (!fight.inside) jake.update(now, step, camera.position, calm);
     if (talk) { const m = Math.min(60, motion), n = Math.floor(now * m) - Math.floor(talk.at * m); if (n <= talk.text.length + 20) $('say').children[1].textContent = calm ? talk.text : talk.text.slice(0, n); }
   }
   for (const k of Object.values(keys)) { const to = k.held ? 1 : 0; if (k.down !== to) { k.down += Math.sign(to - k.down) * Math.min(Math.abs(to - k.down), dt * 22); k.o.position.copy(k.y).addScaledVector(k.n, -0.0042 * k.down); } }
-  glass.uniforms.sharp.value = 0; renderer.setRenderTarget(low); renderer.setClearColor(0x020302, 1); renderer.clear(); renderer.render(scene, camera);
+  glass.uniforms.sharp.value = 0; renderer.setRenderTarget(low); renderer.setClearColor(0x020302, 1); renderer.clear(); renderer.render(fight.inside ? fight.scene : scene, camera);
   renderer.setRenderTarget(null); renderer.clear(); renderer.render(postScene, flat);
+  if (fight.inside) return;
   // second pass: depth of everything, then the glass at full resolution
   renderer.clearDepth(); scene.traverse(o => { if (o.userData.fx) o.visible = false; }); glassMesh.visible = false; scene.overrideMaterial = hidden; renderer.render(scene, camera);
   scene.overrideMaterial = null; glassMesh.visible = true; glass.uniforms.sharp.value = 1;
@@ -282,4 +298,4 @@ function frame(ms) {
 }
 requestAnimationFrame(frame);
 const where = (x, y, z) => { const p = V(x, y, z).project(camera); return [(p.x + 1) / 2, (1 - p.y) / 2]; };
-window.__proto = { go, get motion() { return motion; }, set motion(n) { motion = n; }, where, term, keys, sound, light, lesson, get view() { return view; }, get jake() { return jake; }, get ready() { return ready; } };      // for the automated check
+window.__proto = { go, get motion() { return motion; }, set motion(n) { motion = n; }, where, term, keys, sound, light, lesson, fight, camera, get view() { return view; }, get jake() { return jake; }, get ready() { return ready; } };      // for the automated check

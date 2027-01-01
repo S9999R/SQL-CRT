@@ -1,6 +1,6 @@
 # Chapter plan: one boss for each chapter
 
-Chapters 6, 7, 8, 9 and 14 are in the game (`prototype/levels.js` and `prototype/chapter*.js`), compared with the slides one by one. The boss fights are not. This page also works as short study notes: every level says what to know, then gives one question with its answer.
+Chapters 6, 7, 8, 9 and 14 are in the game (`prototype/levels.js` and `prototype/chapter*.js`), compared with the slides one by one. After Chapter 14 comes the fight with Jake (`prototype/fight.js`). The other boss fights are only a plan. This page also works as short study notes: every level says what to know, then gives one question with its answer.
 
 Chapter 7 has more levels in the game than here, because the slides have more to say: 7.4 NOT EXISTS twice, 7.9 Recursive queries, 7.11 Updating views, and Assertions and Triggers are two levels.
 
@@ -36,6 +36,34 @@ The design pictures and models are kept with the boss fight, not here.
 | 8 Relational algebra | The Chalk Man | A cracked blackboard for a face, with σ π ⋈ on it | Done |
 | 9 Diagram to tables | The String Keeper | Tied by strings to boxes and diamonds, like the diagram | Done |
 | 14 Normalization | Cracked Face | Final boss. Each shot breaks off a piece, like splitting a bad table | Done |
+
+### The fight with Jake (the gun game)
+
+In the game: it is the last entry of the menu, and it starts when the Chapter 14 test is passed. These rules are for Jake; the other bosses get their own. There are no questions. An older version with questions is kept in the boss fight repository, on the branch `question-fight`.
+
+The start:
+
+1. The lamp goes off. Then a small light shows only the table.
+2. The circle in the middle opens in two halves, like doors. A bar lifts the gun up out of the black hole, the halves close under it, and the gun comes down on the closed table.
+3. Jake's hands come out of the dark onto the table, one after the other. Then his body and his face.
+4. "We meet again." He explains the rules.
+
+The game:
+
+1. You and Jake have three lives each. You start.
+2. The gun lies in the middle and does not move. On its left a narrow rack comes up out of the table, with the bullets lying in it one above the other. A red tip is live, a blue tip is blank. The camera goes to it for about four seconds. Every load is random: three or four bullets first, later three to six (never more), with at least one of each. The rack shows them in no special order.
+3. The rack goes down with the bullets. Jake takes the gun and spins the drum. Nobody knows the order, and nothing on the screen counts for you.
+4. On your turn you look down at the table. The gun lifts a little when the mouse is on it. Click it and it comes up to you (you do not see your hand), and two words show on the cloth: JAKE and YOU. Click one. There are no buttons. Whoever shoots himself holds the gun to his own head; there is no blood, only the flash. The gun trembles in the hand, most of all when you hold it to your own head.
+5. A live one costs one life, and the turn goes over. When it hits you there is a flash and, in the same moment, one quick shake while you still look ahead, then two seconds of black without any sound. Then a needle, and you come back.
+6. Blank on yourself: you go again, as often as it is blank. Blank on the other: the turn goes over. The same rules hold for Jake.
+7. No live one left: a new load.
+8. Jake talks only at the start and when he shows the bullets. Nobody says whose turn it is: when the camera looks down at the table, it is yours.
+
+Jake only knows what you know: how many of each are left. At half and half he guesses. With one life left, his eyes turn red.
+
+In the fight all words are plain, in Share Tech Mono, with a hard shadow and no box. Without a mouse: Enter takes the gun, the up and down arrows choose, Enter shoots.
+
+To try it at once: type the code for trying things out (`CODE` in `prototype/lesson.js`) in the level menu. It opens every test and the fight.
 
 ### The look, from real screenshots
 

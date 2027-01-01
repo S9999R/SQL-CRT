@@ -2,7 +2,7 @@
 // Run: node test/motion.check.mjs
 import assert from 'assert/strict'; import http from 'http'; import fs from 'fs'; import path from 'path'; import { execSync } from 'child_process'; import { createRequire } from 'module';
 let playwright; try { playwright = createRequire(import.meta.url)('playwright'); } catch { playwright = createRequire(execSync('npm root -g').toString().trim() + '/')('playwright'); }
-const root = path.join(import.meta.dirname, '../prototype'), TYPE = { html: 'text/html', js: 'text/javascript', png: 'image/png', glb: 'model/gltf-binary', woff2: 'font/woff2', wasm: 'application/wasm' };
+const root = path.join(import.meta.dirname, '../prototype'), TYPE = { html: 'text/html', js: 'text/javascript', png: 'image/png', mp3: 'audio/mpeg', glb: 'model/gltf-binary', woff2: 'font/woff2', wasm: 'application/wasm' };
 const server = http.createServer((q, r) => fs.readFile(path.join(root, q.url === '/' ? 'index.html' : path.normalize(q.url.split('?')[0])), (e, d) => { r.writeHead(e ? 404 : 200, { 'content-type': TYPE[q.url.split('.').pop()] || 'text/html' }); r.end(d); })).listen(0);
 const browser = await playwright.chromium.launch({ args: ['--use-angle=swiftshader', '--enable-unsafe-swiftshader'] }), p = await browser.newPage({ viewport: { width: 320, height: 240 } });
 await p.addInitScript(() => { let cb, ms = 0; window.requestAnimationFrame = f => { cb = f; return 1; }; window.tick = () => { const f = cb; ms += 1000 / 60; f(ms); }; });
@@ -26,4 +26,11 @@ assert.ok(await p.evaluate(() => { const k = __proto.keys.KeyA, y = []; k.held =
 n = await count(1, '__proto.motion = 1000; __proto.go("jake")'); near(n.jake, 59, 'smooth Jake'); near(n.player, 59, 'smooth turning');
 const words = await p.evaluate(() => { __proto.motion = 24; const box = document.querySelector('#say p'), seen = []; __proto.lesson.ui.say('x'.repeat(200), {}); for (let i = 0; i < 60; i++) { tick(); seen.push(box.textContent.length); } return seen; }), grew = words.filter((n, i) => i && n !== words[i - 1]);
 near(grew.length, 24, 'Jake\'s words'); near(words.at(-1), 24, 'one letter a step');
+// the fight: Jake moves 24 times a second, or on every frame, and its clock keeps real time either way
+await p.reload(); await p.waitForFunction('window.__proto?.ready', null, { polling: 100 }); await p.evaluate(() => { __proto.fight.start({ name: 'Chapter 14' }); });
+const fight = await p.evaluate(async () => {
+  const f = __proto.fight, run = async frames => { let n = 0, was; const from = f.clock; for (let i = 0; i < frames; i++) { tick(); await null; await null; await new Promise(r => setTimeout(r)); const s = f.inside ? f.jake.b.head.o.matrixWorld.elements.join() : ''; if (was && s !== was) n++; was = s; } return { n, seconds: f.clock - from }; };
+  for (let i = 0; i < 2500 && !(f.inside && f.answer); i++) await run(1); await run(30); const retro = await run(60); __proto.motion = 1000; await run(2); return { inside: f.inside, retro, smooth: await run(60) };
+});
+assert.ok(fight.inside, 'the fight starts'); near(fight.retro.n, 24, 'Jake in the fight'); near(fight.smooth.n, 59, 'smooth Jake in the fight'); for (const x of [fight.retro, fight.smooth]) assert.ok(Math.abs(x.seconds - 1) < 0.08, 'one second is one second: ' + x.seconds);
 await browser.close(); server.close(); console.log('motion check passed');

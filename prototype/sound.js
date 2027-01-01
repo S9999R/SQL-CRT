@@ -1,4 +1,5 @@
-// Every sound is synthesised here, so there are no audio files to license or load.
+// Nearly every sound is synthesised here. The hum of the light, the click of the gun and its shot are recordings: see README.md.
+import { bytes } from './bytes.js';
 function rng(seed) { return () => (seed = (seed * 16807) % 2147483647) / 2147483647; }
 
 // One key press or release. size: 1 = letter key, larger = wider key with a deeper, looser sound.
@@ -28,7 +29,7 @@ export function keySample(rate, { up = false, size = 1, seed = 1 }) {
 const HUM = 575800;
 
 export class Sound {
-  constructor(phone = false) { this.phone = phone; this.muted = false; this.ctx = null; this.takes = {}; }
+  constructor(phone = false) { this.phone = phone; this.muted = false; this.ctx = null; this.takes = {}; this.real = {}; }
   start() {                                       // browsers only allow this from a key press or a tap
     if (this.ctx) { if (this.ctx.state !== 'running') this.ctx.resume(); return; }
     const C = window.AudioContext || window.webkitAudioContext; if (!C) return;
@@ -45,6 +46,7 @@ export class Sound {
     this.hum = c.createGain(); this.humLevel = c.createGain(); this.humLevel.gain.value = this.phone ? 0.254 : 0.046; this.hum.connect(this.humLevel).connect(this.out); this.hum.gain.setValueAtTime(0, c.currentTime); this.hum.gain.linearRampToValueAtTime(1, c.currentTime + 2);
     const lamp = this.lamp = c.createBufferSource(); lamp.loop = true; lamp.loopStart = 0.25; lamp.loopEnd = 0.25 + HUM / 48000; lamp.connect(this.hum);
     fetch('assets/hum.mp3').then(f => f.arrayBuffer()).then(b => c.decodeAudioData(b)).then(b => { lamp.buffer = b; lamp.start(0, 0.25); }).catch(() => { /* the room is only quieter without it */ });
+    for (const n of ['dry', 'shot']) bytes(`assets/${n}.wav.json`).then(b => c.decodeAudioData(b.buffer)).then(b => { this.real[n] = b; }).catch(e => console.warn(e));
     const osc = (type, f) => { const o = c.createOscillator(); o.type = type; o.frequency.value = f; return o; };
     const filter = (type, f, q = 0.7) => { const n = c.createBiquadFilter(); n.type = type; n.frequency.value = f; n.Q.value = q; return n; };
     const drift = osc('sine', 0.11), depth = c.createGain(); depth.gain.value = 0.18; drift.connect(depth).connect(this.hum.gain); drift.start();
@@ -92,6 +94,25 @@ export class Sound {
     this.hit(2600, 0.02, 0.6, 0, 'bandpass'); this.tone('sawtooth', 100, seconds, 0.20); this.tone('square', 203, seconds, 0.07);
     for (let t = 0; t < seconds * 0.9; t += 0.02 + Math.random() * 0.05) this.hit(2200 + Math.random() * 3000, 0.02 + Math.random() * 0.03, 0.25 + Math.random() * 0.35, t, 'bandpass');
   }
+  // ---- the fight with Jake
+  lampOff() { this.hit(1900, 0.03, 0.7, 0, 'bandpass'); this.hit(300, 0.12, 0.7, 0.01); }
+  lampOn() { this.hit(2600, 0.02, 0.6, 0, 'bandpass'); this.hit(420, 0.09, 0.6, 0.012); }
+  drag() { for (let t = 0; t < 0.75; t += 0.028 + Math.random() * 0.03) this.hit(330 + Math.random() * 260, 0.05, 0.22 + Math.random() * 0.16, t, 'bandpass'); this.hit(120, 0.22, 0.9, 0.85); }      // something heavy over the floor
+  tick(level = 1) { this.hit(3100, 0.018, 0.30 * level, 0, 'bandpass'); this.hit(700, 0.03, 0.22 * level); }
+  pat() { this.hit(240, 0.09, 0.55); }
+  grab() { this.hit(1500, 0.05, 0.35, 0, 'bandpass'); this.hit(3400, 0.03, 0.30, 0.09, 'bandpass'); }
+  cock() { this.hit(2400, 0.02, 0.5, 0, 'bandpass'); this.hit(1500, 0.03, 0.5, 0.07, 'bandpass'); }
+  // a real revolver: the hammer falls on a blank, or the gun goes off
+  play(name, level) { if (!this.ctx || this.muted || !this.real[name]) return; const s = this.ctx.createBufferSource(), g = this.ctx.createGain(); s.buffer = this.real[name]; g.gain.value = level; s.connect(g); g.connect(this.out); g.connect(this.room); s.start(); }
+  dry() { this.play('dry', 0.95); }
+  shot() { this.play('shot', 1); }
+  latch() { this.hit(170, 0.10, 0.9); this.hit(1900, 0.03, 0.30, 0.03, 'bandpass'); }
+  slide() { for (let t = 0; t < 1.1; t += 0.05) this.hit(210 + Math.random() * 90, 0.07, 0.16 + Math.random() * 0.08, t, 'bandpass'); }      // the plate in the table
+  // a needle: the click, the push into the arm, the hiss of what goes in, and the heart starts again
+  needle() { this.hit(2700, 0.02, 0.7, 0, 'bandpass'); this.hit(190, 0.10, 1.2, 0.02); this.hit(4300, 0.55, 0.40, 0.10, 'highpass'); this.hit(1500, 0.03, 0.4, 0.62, 'bandpass'); for (const t of [0.72, 0.90]) this.hit(95, 0.18, 2.0, t); }
+  gasp() { for (let t = 0; t < 0.5; t += 0.03) this.hit(800 + 2400 * t, 0.07, 0.06 + 0.5 * t, t, 'bandpass'); for (let i = 0; i < 4; i++) for (const t of [0, 0.17]) this.hit(95, 0.16, 1.5 - 0.3 * i, 0.55 + 0.62 * i + t); this.tone('sine', 3100, 1.8, 0.012); }      // air, the heart, and ringing ears
+  cut(on) { this.deaf = on; this.level(0.004); }      // everything off at once, also what still rings
+  level(seconds) { if (this.ctx) this.out.gain.setTargetAtTime(this.muted || this.deaf ? 0 : 0.9, this.ctx.currentTime, seconds); }
   silence(on) { if (this.ctx) { this.hum.disconnect(); if (!on) this.hum.connect(this.humLevel); } }
-  setMuted(m) { this.muted = m; if (this.ctx) this.out.gain.setTargetAtTime(m ? 0 : 0.9, this.ctx.currentTime, 0.02); }
+  setMuted(m) { this.muted = m; this.level(0.02); }
 }
