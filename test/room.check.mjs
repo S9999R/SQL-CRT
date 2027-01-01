@@ -12,8 +12,10 @@ async function play(name, options, walk, part) {
   await p.goto(`http://127.0.0.1:${server.address().port}/`); await p.waitForFunction('window.__proto?.ready'); await p.waitForTimeout(300); assert.deepEqual(await p.evaluate(() => __proto.jake.bent), [347, 359], 'every finger and the thumb bends around the device'); await shot('1-hall');
   assert.equal(await p.isVisible('#computer'), !!options.hasTouch, 'only phones get the computer notice');
   if (options.hasTouch) { await shot('0-notice'); await p.tap('text=Play on phone anyway'); assert.ok(await p.isHidden('#computer')); }
+  // walking in: how near the door comes to your eyes, in metres, while it is beside you
+  await p.evaluate(() => { window.near = 9; const look = () => { const { door, camera } = __proto, eye = door.worldToLocal(camera.position.clone()); if (eye.x > -0.05 && eye.x < 0.93 && __proto.view === 'hall') near = Math.min(near, Math.abs(eye.z)); requestAnimationFrame(look); }; look(); });
   await p.click('#enter');
-  if (walk) { await p.waitForTimeout(900); await shot('2-door'); await p.waitForFunction(() => /Sit down/.test(document.querySelector('#say p').textContent)); await shot('2-sit'); }
+  if (walk) { await p.waitForTimeout(900); await shot('2-door'); await p.waitForFunction(() => /Sit down/.test(document.querySelector('#say p').textContent)); await shot('2-sit'); await p.waitForSelector('#menu:not([hidden])'); const near = await p.evaluate(() => window.near); assert.ok(near > 0.25 && near < 2, `the door never goes through you: ${near}`); }
   await p.waitForSelector('#menu:not([hidden])', { timeout: 30000 }); assert.equal(await is('view'), 'seat'); await p.waitForTimeout(400); await shot('3-menu');
   await p.click('summary:has-text("Chapter 7")'); await p.click('summary:has-text("Chapter 6")');
   assert.equal(await p.locator('details[open]').count(), 1, 'opening a chapter closes the other one'); await shot('4-open');

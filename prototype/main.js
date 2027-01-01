@@ -222,13 +222,14 @@ $('mute').onclick = () => { const [name, volume] = VOLUMES[(VOLUMES.findIndex(v 
 
 // ---- walking in: [seconds, position, looking at]
 const WALK = [[0, VIEWS.hall.pos, VIEWS.hall.at], [0.9, V(0, 1.62, 3.45), V(0, 1.42, 0)], [2.7, V(-0.12, 1.62, 1.45), V(0.25, 1.33, -0.8)], [4.6, V(-0.14, 1.62, 1.38), V(0.45, 1.40, -0.9)], [5.3, V(-0.10, 1.55, 1.05), V(0.2, 0.95, -0.6)], [6.1, VIEWS.seat.pos, VIEWS.seat.at]];
-const CUES = [[0, () => sound.open()], ...[1.1, 1.55, 2.0, 2.45, 4.85].map(t => [t, () => sound.step()]), [2.9, () => say('There you are. Sit down.', {}, CHAIR)], [4.7, () => sound.shut()], [5.4, () => sound.sit()]];
+const SHUT = 2.8;                                               // you are inside: the door is shut behind you. It does not swing, because you stand where it would pass
+const CUES = [[0, () => sound.open()], ...[1.1, 1.55, 2.0, 2.45].map(t => [t, () => sound.step()]), [SHUT, () => sound.shut()], [3.2, () => say('There you are. Sit down.', {}, CHAIR)], [4.85, () => sound.step()], [5.4, () => sound.sit()]];      // in order of time
 let intro = null, skip = false;
 $('enter').onclick = () => { sound.start(); $('title').hidden = $('enter').hidden = true; intro = { at: now, cues: [...CUES] }; skip = calm; };
 function walk() {
   const t = now - intro.at; while (intro.cues.length && t >= intro.cues[0][0] && !skip) intro.cues.shift()[1]();
   const ease = x => { x = THREE.MathUtils.clamp(x, 0, 1); return x * x * (3 - 2 * x); };
-  door.rotation.y = 1.75 * (ease((t - 0.25) / 1.3) - ease((t - 3.9) / 0.85));
+  door.rotation.y = t < SHUT ? 1.75 * ease((t - 0.25) / 1.3) : 0;
   if (skip || t >= 6.1) {
     intro = null; door.rotation.y = 0; document.querySelector('nav').hidden = false; toggleMenu(true); cam.pos.copy(VIEWS.seat.pos); cam.at.copy(VIEWS.seat.at);
     lesson.warm().catch(() => {});                              // it tries again when the first answer is checked
@@ -300,4 +301,4 @@ function frame(ms) {
 }
 requestAnimationFrame(frame);
 const where = (x, y, z) => { const p = V(x, y, z).project(camera); return [(p.x + 1) / 2, (1 - p.y) / 2]; };
-window.__proto = { go, get motion() { return motion; }, set motion(n) { motion = n; }, where, term, keys, sound, light, lesson, fight, camera, get view() { return view; }, get jake() { return jake; }, get ready() { return ready; } };      // for the automated check
+window.__proto = { go, get motion() { return motion; }, set motion(n) { motion = n; }, where, term, keys, sound, light, lesson, fight, camera, get view() { return view; }, get jake() { return jake; }, get door() { return door; }, get ready() { return ready; } };      // for the automated check
