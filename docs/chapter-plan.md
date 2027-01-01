@@ -1,6 +1,6 @@
-# Chapter plan: one boss for each chapter
+# Chapter plan
 
-Chapters 6, 7, 8, 9 and 14 are in the game (`prototype/levels.js` and `prototype/chapter*.js`), compared with the slides one by one. After Chapter 14 comes the fight with Jake (`prototype/fight.js`). The other boss fights are only a plan. This page also works as short study notes: every level says what to know, then gives one question with its answer.
+Chapters 6, 7, 8, 9 and 14 are in the game (`prototype/levels.js` and `prototype/chapter*.js`), compared with the slides one by one. After Chapter 14 comes the secret boss fight with Jake (`prototype/fight.js`). This page also works as short study notes: every level says what to know, then gives one question with its answer.
 
 Chapter 7 has more levels in the game than here, because the slides have more to say: 7.4 NOT EXISTS twice, 7.9 Recursive queries, 7.11 Updating views, and Assertions and Triggers are two levels.
 
@@ -15,31 +15,14 @@ Chapter 7 has more levels in the game than here, because the slides have more to
 
 ## The boss fight
 
-The lessons stay as they are: Jake explains, you practise, no danger. The locked chapter test becomes the fight.
+The secret boss fight is a gun game against Jake, at the end of the course. You sit at a table with him, with one revolver between you. Some bullets are live and some are blank, and on your turn you choose: shoot him or yourself. Three lives each. There are no SQL questions in it.
 
-- The boss of the chapter comes into the room.
-- One question from each level. The boss has one life for each question.
-- Right answer: your gun loads one shot and you fire it. The boss loses a life.
-- Wrong answer: the boss shocks you. You keep your command and fix it.
-- Second mistake: red light in the eye. Third mistake: the boss waves, and you die. Same as now.
-- Last question right: last shot, boss falls, next chapter opens.
-- Jake is on your side. Jake hands you the gun and does not hurt you any more.
-
-The gun is our own: a small cable gun, plugged into the computer. It gets its power from right answers. No shotgun and no table, out of respect for Buckshot Roulette.
-
-The design pictures and models are kept with the boss fight, not here.
-
-| Chapter | Boss | Why it fits | Design |
-| --- | --- | --- | --- |
-| 6 Basic SQL | Screen Head | Your first commands, and the enemy is a screen | Done |
-| 7 Advanced SQL | The Operator | A machine full of hoses, like queries inside queries | Done |
-| 8 Relational algebra | The Chalk Man | A cracked blackboard for a face, with σ π ⋈ on it | Done |
-| 9 Diagram to tables | The String Keeper | Tied by strings to boxes and diamonds, like the diagram | Done |
-| 14 Normalization | Cracked Face | Final boss. Each shot breaks off a piece, like splitting a bad table | Done |
-
-### The fight with Jake (the gun game)
-
-In the game: it is the red box at the end of the menu, "Secret boss fight". It opens, and starts right away, when every level of Chapter 14 and its test are done. These rules are for Jake; the other bosses get their own. There are no questions. An older version with questions is kept in the boss fight repository, on the branch `question-fight`.
+- **Where:** the red box with the lock at the end of the menu, "Secret boss fight".
+- **How it opens:** finish every level of Chapter 14 and its test. Then it starts right away, and the box stays open.
+- **The chapter tests stay as they are:** a wrong answer is a shock, and the third one kills you.
+- **When you lose:** fight again, or go back to the levels.
+- **When you win:** the box says "Won", and you can play it again.
+- **Later:** a boss for each chapter.
 
 The start:
 
@@ -66,21 +49,20 @@ In the fight all words are plain, in Share Tech Mono, with a hard shadow and no 
 
 To try it at once, type a secret code on the computer in the room and press Enter: `DROP JAKE` opens the fight, `OPENTESTS` opens every test, and typed again locks them. `DROP PROGRESS` clears everything you did and puts you back at the door, as a new player. They work in every sub-level of every chapter, while Jake explains or while you practise, with or without a semicolon; where you answer with a letter, type it while Jake explains. In a test they do nothing and are no mistake. Open any level first, because the computer only takes your keys then. The codes are in `code()` in `prototype/lesson.js`; nothing in the game shows them.
 
-### The look, from real screenshots
+### The look
 
-Seen on the [Godot showcase page](https://godotengine.org/article/godot-showcase-buckshot-roulette/) for Buckshot Roulette and s.p.l.i.t. We take the mood and the technique, never the Dealer's face, the table or the shotgun.
+The mood comes from Buckshot Roulette and s.p.l.i.t., seen on the [Godot showcase page](https://godotengine.org/article/godot-showcase-buckshot-roulette/). Out of respect for them, we never copy the Dealer's face, the shotgun or their words.
 
-- The boss is mostly hidden. Only the head and the hands come out of the black.
-- Each scene has one colour over everything: dull red, sick green or cold blue.
+- Jake is mostly hidden. First only his hands come out of the black, then the rest of him.
+- One small light over the table, and nothing else in the room.
 - Few colours, with strong dots (dithering) between them.
-- Every surface is stained. Cables hang everywhere.
-- Small bright things show the state, like the green lightning marks for lives. Ours could be lamps on the computer.
+- Big pixels, and everything moves in 24 steps a second.
 
 ## Chapter 6: Basic SQL
 
 **Big idea:** make tables, then ask them questions with SELECT.
 
-In the game, 12 levels. The last four, 6.9 to 6.12, come from the slides on math in SELECT (6-41), `UNION ALL` (6-39), more types and domains (6-18 to 6-20), schema and catalog (6-7, 6-8). Only the boss is new. Short notes, also on what the game does not ask:
+In the game, 12 levels. The last four, 6.9 to 6.12, come from the slides on math in SELECT (6-41), `UNION ALL` (6-39), more types and domains (6-18 to 6-20), schema and catalog (6-7, 6-8). Short notes, also on what the game does not ask:
 
 - **Schema:** a named group of tables. `CREATE SCHEMA COMPANY AUTHORIZATION 'Jsmith';`
 - **Catalog:** a named group of schemas.
