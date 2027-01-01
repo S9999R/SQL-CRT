@@ -178,36 +178,31 @@ function say(text, buttons, target = SCREEN, whole = false) {      // whole: no 
   $('say').children[2].replaceChildren(...Object.entries(buttons).map(([label, run]) => { const b = document.createElement('button'); b.textContent = label; b.onclick = run; return b; }));
   $('say').querySelector('button')?.focus({ preventScroll: true });
 }
-function quiet() { talk = null; $('say').hidden = true; }
+function quiet() { talk = null; if ($('say').contains(document.activeElement)) document.activeElement.blur(); $('say').hidden = true; }      // a hidden button must not keep the keys
 // ---- level menu
 function toggleMenu(open) { if (open) go('seat'); $('menu').hidden = !open; $('hint').hidden = open; $('levels').setAttribute('aria-expanded', open); }
 function die(how, again) { sound.silence(true); $('how').textContent = how; $('again').textContent = again; $('dead').showModal(); }
 const lesson = new Lesson({ term, sound, jake: () => jake, say, quiet, go, zap, menu: () => toggleMenu(true), die: () => die('Three mistakes. Your sub-levels are still done.', 'Take the test again'), fight: c => fight.start(c), changed: () => rows.forEach(r => r()) }), rows = [];
 const fight = new Fight({ sound, say, quiet, calm, manager: THREE.DefaultLoadingManager, lamp: light.lamp, lives: $('lives'), box: $('say'),
   light: v => { post.material.uniforms.on.value = v; document.body.classList.toggle('out', !v); }, flash: () => { zapped = 1; zapFor = 0.3; post.material.uniforms.tint.value.setRGB(.20, .13, .05); }, hurt: v => { post.material.uniforms.hurt.value = v; }, slam: v => { slam = v; },
-  enter: c => { term.load([`${c.name.toUpperCase()} TEST`, '-'.repeat(41), 'ALL ANSWERS CORRECT.', 'YOU PASSED.'], []); go('seat'); $('hint').hidden = true; }, jump: v => { look.yaw = look.pitch = 0; cam.pos.copy(v.pos); cam.at.copy(v.at); },
+  enter: c => { term.load(lesson.saved.passed.includes(c.name) ? [`${c.name.toUpperCase()} TEST`, '-'.repeat(41), 'ALL ANSWERS CORRECT.', 'YOU PASSED.'] : ['SECRET BOSS FIGHT', '-'.repeat(41)], []); go('seat'); $('hint').hidden = true; }, jump: v => { look.yaw = look.pitch = 0; cam.pos.copy(v.pos); cam.at.copy(v.at); },
   leave: () => { cam.pos.copy(VIEWS.jake.pos); cam.at.copy(VIEWS.jake.at); $('hint').hidden = !$('menu').hidden; }, die: () => die('Three bullets. That was your last life.', 'Fight again'),
   won: c => { if (!lesson.saved.beaten.includes(c.name)) lesson.saved.beaten.push(c.name); lesson.save(); go('jake'); say('You win. The course is done.', { 'Fight again': () => fight.start(c, true), Levels: () => toggleMenu(true) }, null); } });
 function row(list, label, run, state) {                         // state() -> [note, locked, current]
   const li = document.createElement('li'), b = document.createElement('button'), note = document.createElement('small'); b.append(label, note); b.onclick = run; li.append(b); list.append(li);
   rows.push(() => { const [text, locked, current] = state(); note.textContent = text; b.disabled = !!locked; if (current) b.setAttribute('aria-current', 'true'); else b.removeAttribute('aria-current'); });
 }
-function section(name, about) {
-  const d = document.createElement('details'), list = document.createElement('ol'); d.name = 'chapter';     // same name: opening one closes the others
-  const s = document.createElement('summary'), topic = document.createElement('span'); topic.textContent = about; s.append(name, topic); d.append(s, list); $('menu').insertBefore(d, $('cheat')); return list;
-}
 for (const c of CHAPTERS) {
-  const list = section(c.name, c.topic);
+  const d = document.createElement('details'), list = document.createElement('ol'); d.name = 'chapter';     // same name: opening one closes the others
+  const s = document.createElement('summary'), topic = document.createElement('span'); topic.textContent = c.topic; s.append(c.name, topic); d.append(s, list); $('menu').append(d);
   c.levels.forEach((l, i) => row(list, `${i + 1}. ${l.name || l}`, () => {
     if (!l.show) return say(`${c.name} is not ready yet. Start with Chapter 6.`, { OK: quiet }, null);
     toggleMenu(false); lesson.open(c, i); lesson.save();
   }, () => [!l.show ? 'Soon' : lesson.isDone(c, i) ? 'Done' : '', false, lesson.mode && lesson.level === l]));
   row(list, 'Test', () => { toggleMenu(false); lesson.test(c); }, () => lesson.saved.passed.includes(c.name) ? ['Passed'] : lesson.canTest(c) ? ['Ready'] : [`Locked: finish all ${c.levels.length} first`, true]);
 }
-const final = CHAPTERS.at(-1);                                   // the fight is the end of the course
-row(section('Boss fight', 'The last one'), 'Fight Jake', () => { toggleMenu(false); lesson.leave(); fight.start(final); }, () => lesson.saved.beaten.includes(final.name) ? ['Won'] : lesson.canFight(final) ? ['Ready'] : [`Locked: pass the ${final.name} test first`, true]);
-const useCode = () => { $('codesays').textContent = lesson.enter($('code').value); $('code').value = ''; };
-$('usecode').onclick = useCode; $('code').onkeydown = e => { if (e.key === 'Enter') useCode(); };
+const final = CHAPTERS.at(-1), secret = document.createElement('ol'); secret.className = 'secret'; $('menu').append(secret);      // the end of the course, in a red box
+row(secret, 'Secret boss fight', () => { toggleMenu(false); lesson.leave(); fight.start(final); }, () => lesson.saved.beaten.includes(final.name) ? ['Won'] : lesson.canFight(final) ? ['Open'] : [`Locked: finish all of ${final.name} and its test`, true]);
 lesson.save();
 $('levels').onclick = () => { if (fight.on) { fight.stop(); toggleMenu(true); quiet(); return; } if (lesson.busy) return; if ($('menu').hidden) toggleMenu(true); else if (lesson.mode) { toggleMenu(false); back(); } };
 $('dead').addEventListener('cancel', e => e.preventDefault());

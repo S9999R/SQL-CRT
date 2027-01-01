@@ -19,10 +19,11 @@ async function play(name, options, walk, part) {
   assert.equal(await p.locator('details[open]').count(), 1, 'opening a chapter closes the other one'); await shot('4-open');
   await p.click('summary:has-text("Chapter 6")'); assert.equal(await p.locator('details[open]').count(), 0, 'clicking the arrow again closes it');
   await p.click('summary:has-text("Chapter 6")'); assert.ok(await p.isDisabled('details[open] button:has-text("Test")'), 'the test is locked at first');
-  const testRow = 'details[open] button:has-text("Test")', code = async c => { await p.fill('#code', ''); await p.click('#code'); await p.keyboard.type(c); await p.keyboard.press('Enter'); };
-  await code('nope'); assert.ok(await p.isDisabled(testRow), 'a wrong code opens nothing'); await code('opentests'); assert.ok(await p.isEnabled(testRow), 'the code opens the test'); await shot('4-code');
+  const testRow = 'details[open] button:has-text("Test")', code = async (c, line) => {      // typed on the computer, with a level open
+    await p.click('details[open] li button'); await p.evaluate(() => __proto.go('screen')); await p.keyboard.type(c); await p.keyboard.press('Enter'); assert.equal(await p.evaluate(() => __proto.term.notes.join(' ')), line); await p.waitForTimeout(600); await shot('4-code'); await p.evaluate(() => __proto.lesson.leave()); await p.click('#levels'); };
+  assert.equal(await p.locator('#menu input').count(), 0, 'nothing in the menu tells about codes'); await code('nope', ''); assert.ok(await p.isDisabled(testRow), 'a wrong code opens nothing'); await code('opentests', 'ALL TESTS ARE OPEN.'); assert.ok(await p.isEnabled(testRow), 'the code opens the test'); assert.ok(await p.isDisabled('.secret button'), 'but not the boss fight');
   await p.click(testRow); await p.waitForSelector('#say:not([hidden]) >> text=Next'); assert.equal(await p.evaluate(() => __proto.lesson.mode), 'test'); await p.evaluate(() => __proto.lesson.leave()); await p.click('#levels');
-  await code('opentests'); assert.ok(await p.isDisabled(testRow), 'the code again locks it');
+  await code('opentests;', 'THE TESTS ARE LOCKED AGAIN.'); assert.ok(await p.isDisabled(testRow), 'the code again locks it');
   const { width: W, height: H } = p.viewportSize(), press = async (...v) => { const [x, y] = await p.evaluate(v => __proto.where(...v), v); await p.mouse.click(x * W, y * H); await p.waitForTimeout(500); };
   const view = v => p.waitForFunction(v => __proto.view === v && !__proto.lesson.busy, v, { timeout: 20000 }), log = () => p.evaluate(() => __proto.term.notes.join(' '));
   const answer = async sql => { await p.evaluate(s => { __proto.term.edit(s, s.length); }, sql); await p.keyboard.press('Enter'); await p.waitForFunction(() => /WRONG|CORRECT|stuck/.test(__proto.term.notes.join(' ')), null, { timeout: 30000 }); };
@@ -52,7 +53,9 @@ async function play(name, options, walk, part) {
   } else {
     await p.click('details[open] button:has-text("2. Keys")'); await p.evaluate(() => { const { lesson } = __proto; lesson.saved.done['Chapter 6'] = [0, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11]; lesson.i = 1; lesson.finish(); });
     await says(/Now I test you/); await p.click('#say >> text=Take the test'); await p.waitForTimeout(1000); await shot('9-pocket'); await p.waitForSelector('#say:not([hidden]) >> text=Next', { timeout: 20000 }); await p.waitForTimeout(1800); await shot('9-device');
-    await p.click('text=Next'); await p.click('text=Start the test'); const tasks = await p.evaluate(() => __proto.lesson.questions.map(t => t.answer + (t.kind ? '' : ';')));
+    await p.click('text=Next'); await p.click('text=Start the test');
+    for (const c of ['drop jake', 'opentests;']) { await p.waitForFunction(() => __proto.view === 'screen' && !__proto.term.busy); await p.keyboard.type(c); await p.keyboard.press('Enter'); await p.waitForTimeout(1300); assert.deepEqual(await p.evaluate(() => [__proto.term.notes.join(' '), __proto.term.text, __proto.lesson.strikes, __proto.view, !!__proto.lesson.saved.secret, !!__proto.lesson.saved.open]), ['NOT IN THE TEST.', '', 0, 'screen', false, false], 'a code in the test does nothing and is no mistake'); }
+    const tasks = await p.evaluate(() => __proto.lesson.questions.map(t => t.answer + (t.kind ? '' : ';')));
     // the red eye comes with the second mistake, the wave with the third
     const miss = async n => { await answer('SELECT 1;'); await p.waitForFunction(n => { const { jake, lesson, view } = __proto; return view === 'jake' && lesson.strikes === n && (n > 1 || jake.pressed > 0) && jake.glow === +(n > 1) && jake.wave === +(n > 2); }, n); if (n > 1) await shot(n > 2 ? '12-wave' : '11-eye'); if (n === 1) { await p.waitForTimeout(230); await shot('10-shock'); } };
     for (const n of part === 'die' ? [1, 2] : [1]) { await miss(n); await p.click('text=To the screen', { timeout: 20000 }); assert.equal(await p.evaluate(() => __proto.lesson.strikes), n); assert.equal(await p.evaluate(() => __proto.term.text), 'SELECT 1;', 'the command survives a shock'); await p.evaluate(() => { __proto.term.note(''); }); }

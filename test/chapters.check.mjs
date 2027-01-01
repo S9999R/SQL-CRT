@@ -42,7 +42,7 @@ async function play(chapter) {
     }
     await write(t, t.answer); await p.waitForTimeout(150); if (i < 2) await shot(`test-${i + 1}`); await enter(/^CORRECT/);
   }
-  const boss = n === '14'; await p.waitForFunction(boss => boss ? __proto.fight.on && __proto.fight.inside : /You lived/.test(document.querySelector('#say p').textContent), boss); assert.ok(await p.evaluate(c => __proto.lesson.saved.passed.includes(c), chapter.name)); await p.click(boss ? '#levels' : '#say button:text-is("Levels")'); assert.match(await p.locator('#menu details').last().textContent(), boss ? /^Boss fight.*Ready/ : /^Boss fight.*Locked/); assert.match(await rows.last().textContent(), /Passed/); await shot('passed'); await p.close();
+  const boss = n === '14'; await p.waitForFunction(boss => boss ? __proto.fight.on && __proto.fight.inside : /You lived/.test(document.querySelector('#say p').textContent), boss); assert.ok(await p.evaluate(c => __proto.lesson.saved.passed.includes(c), chapter.name)); await p.click(boss ? '#levels' : '#say button:text-is("Levels")'); assert.match(await p.textContent('.secret'), boss ? /Open$/ : /Locked/); assert.match(await rows.last().textContent(), /Passed/); await shot('passed'); await p.close();
   console.log(`${chapter.name}: ${chapter.levels.length} sub-levels, ${seen} pages from Jake, ${tasks.length} test questions, passed`);
 }
 try { for (const n of (which || '6,7,8,9,14').split(',')) await play(CHAPTERS.find(c => c.name === 'Chapter ' + n)); assert.deepEqual(errors, []); }

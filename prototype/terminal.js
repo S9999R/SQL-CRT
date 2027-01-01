@@ -15,7 +15,7 @@ export const sheet = t => [...wrap(t.ask), ...(t.pick || []).flatMap((o, i) => w
 export class Terminal {
   constructor() {
     this.canvas = document.createElement('canvas'); this.canvas.width = W; this.canvas.height = H; this.g = this.canvas.getContext('2d');
-    this.cursor = true; this.busy = false; this.onRun = () => {}; this.load([], ['READY.', '']);
+    this.cursor = true; this.busy = false; this.onRun = () => {}; this.onCode = () => ''; this.load([], ['READY.', '']);
   }
   // From top to bottom: head (pinned), log, the command being written, then notes about it and the rows it returned.
   // kind: 'sql', 'algebra', 'schema' (tables) or 'pick' (one of `letters` letters)
@@ -45,7 +45,8 @@ export class Terminal {
     const to = { ArrowLeft: pos - 1, ArrowRight: pos + 1, Home: start, End: end, ArrowUp: start ? Math.min(above + col, start - 1) : 0, ArrowDown: end < text.length ? Math.min(end + 1 + col, below) : text.length }[key]; this.edit(text, to);
   }
   enter() {
-    if (this.busy) return; if (this.kind === 'pick') { if (this.text) { this.note(''); this.onRun(this.text); } return; }
+    if (this.busy) return; const secret = this.onCode(this.text); if (secret) { this.edit('', 0); this.note(secret); return; }
+    if (this.kind === 'pick') { if (this.text) { this.note(''); this.onRun(this.text); } return; }
     if (!/;\s*$/.test(this.text)) { if (this.text.trim()) this.type('\n'); return; }          // no semicolon yet: carry on, on the next line
     if (this.text.replace(/[;\s]/g, '')) { this.pos = this.text.length; this.note(''); this.onRun(this.text); }
   }

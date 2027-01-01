@@ -2,7 +2,7 @@
 
 The SQL-CRT game so far. You walk in, Jake tells you to sit, and you pick a chapter. Chapters 6, 7, 8, 9 and 14 are playable:
 each sub-level is explained and then practised, and finishing all of them unlocks the chapter test.
-In the test every wrong answer is a shock and the third one kills you. After the Chapter 14 test comes the last one: the fight with Jake, with one revolver (rules in `docs/chapter-plan.md`).
+In the test every wrong answer is a shock and the third one kills you. After all of Chapter 14 and its test comes the secret boss fight: Jake, with one revolver (rules in `docs/chapter-plan.md`).
 
 - `levels.js`: the format of lessons and tasks, and Chapter 6. `chapter7.js`, `chapter8.js`, `chapter9.js`, `chapter14.js`: the other chapters
 - `lesson.js`: the flow (explain, practise, test, shock, death) and saved progress (in the browser)
@@ -35,3 +35,4 @@ Jake has two looks: `--look cowboy` (the default, used in the game) and `--look 
 `assets/bullet.json` and `bullet.png` are made by `art/bullet.py` from the .44 Magnum in "CC0 Flat Ammunition" by Pichuliru (CC0, opengameart.org/content/cc0-flat-ammunition).
 
 Visitors of a shared page do not get `.glb` and `.data` files. So after a bake, and after an update of PGlite, run `node art/pack.mjs prototype/assets/*.glb` (or `prototype/vendor/pglite/pglite.data`): it turns them into `.json`, which everybody gets.
+`assets/lock-closed.png` and `lock-open.png` are "locked" and "unlocked" from "Game icons" by Kenney (CC0, opengameart.org/content/game-icons), made smaller to 16 pixels.

@@ -39,7 +39,7 @@ The design pictures and models are kept with the boss fight, not here.
 
 ### The fight with Jake (the gun game)
 
-In the game: it is the last entry of the menu, and it starts when the Chapter 14 test is passed. These rules are for Jake; the other bosses get their own. There are no questions. An older version with questions is kept in the boss fight repository, on the branch `question-fight`.
+In the game: it is the red box at the end of the menu, "Secret boss fight". It opens, and starts right away, when every level of Chapter 14 and its test are done. These rules are for Jake; the other bosses get their own. There are no questions. An older version with questions is kept in the boss fight repository, on the branch `question-fight`.
 
 The start:
 
@@ -63,7 +63,7 @@ Jake only knows what you know: how many of each are left. At half and half he gu
 
 In the fight all words are plain, in Share Tech Mono, with a hard shadow and no box. Without a mouse: Enter takes the gun, the up and down arrows choose, Enter shoots.
 
-To try it at once: type the code for trying things out (`CODE` in `prototype/lesson.js`) in the level menu. It opens every test and the fight.
+To try it at once, type a secret code on the computer in the room and press Enter: `DROP JAKE` opens the fight, `OPENTESTS` opens every test, and typed again locks them. They work in every sub-level of every chapter, while Jake explains or while you practise, with or without a semicolon; where you answer with a letter, type it while Jake explains. In a test they do nothing and are no mistake. Open any level first, because the computer only takes your keys then. The codes are in `code()` in `prototype/lesson.js`; nothing in the game shows them.
 
 ### The look, from real screenshots
 
