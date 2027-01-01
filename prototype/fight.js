@@ -84,7 +84,7 @@ export class Fight {
     const was = this.on; this.on = this.inside = false; for (const j of this.jobs.splice(0)) j.fail(STOP); this.answer = this.choice = null; if (!was) return;
     const { ui } = this; ui.light(1); ui.hurt(0); ui.slam(0); ui.sound.silence(false); ui.sound.cut(false); ui.lives.hidden = true; this.pool.value = WIDE; this.lift = this.sunk = this.slide = this.up = 0; this.bare = false; for (const b of this.bullets || []) b.visible = false; document.body.classList.remove('fight'); ui.quiet(); ui.leave();
   }
-  // `again` leaves out the slow start
+  // `again` leaves out the slow start and everything he says in it
   start(chapter, again = false) {
     if (!this.has(chapter)) return false; if (this.on) this.stop(); this.on = true; this.chapter = chapter; this.life = { you: LIVES, jake: LIVES }; this.drum = null; this.loads = 0; document.body.classList.add('fight'); this.ui.enter(chapter);
     this.play(again).catch(e => { if (e === STOP) return; console.warn(e); this.stop(); this.ui.say('The fight could not load. Check your connection and try again from the levels.', { OK: this.ui.quiet }, null); }); return true;
@@ -100,7 +100,7 @@ export class Fight {
     sound.lampOn(); sound.silence(false); await this.tween(ui.calm || again ? 0.6 : 0.15, k => { this.pool.value = 0.50 * k; }); if (!ui.calm && !again) { await this.wait(0.12); this.pool.value = 0.30; await this.wait(0.10); this.pool.value = 0.50; }
     if (again) this.bare = false; else { await this.wait(1.5); await this.open(); await this.wait(1.2); } const slow = again ? 0.5 : 1.7; await this.arm('L', POSE.table.L, slow); sound.pat(); await this.wait(again ? 0 : 0.5); await this.arm('R', POSE.table.R, slow); sound.pat(); await this.wait(again ? 0.2 : 1.1);
     this.view = CAMERA.table; await this.tween(again ? 0.8 : 3.4, k => { this.pool.value = 0.50 + 0.95 * k; jake.lean = -0.06 + 0.12 * k; }); await this.tween(again ? 0.4 : 1.1, k => { jake.nod = 0.55 * (1 - k); this.pool.value = 1.45 + 1.2 * k; }); this.pool.value = WIDE;
-    if (await this.choose('We meet again.', ['Next', 'Skip the rules']) === 0) for (const line of RULES) await this.choose(line, ['Next']);
+    if (!again && await this.choose('We meet again.', ['Next', 'Skip the rules']) === 0) for (const line of RULES) await this.choose(line, ['Next']);
     this.score(); let turn = 'you';
     while (this.life.you && this.life.jake) { if (!this.live) await this.fill(); turn = await this.go(turn); }
     if (!this.life.you) return ui.die();

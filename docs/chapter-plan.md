@@ -20,7 +20,7 @@ The secret boss fight is a gun game against Jake, at the end of the course. You 
 - **Where:** the red box with the lock at the end of the menu, "Secret boss fight".
 - **How it opens:** finish every level of Chapter 14 and its test. Then it starts right away, and the box stays open.
 - **The chapter tests stay as they are:** a wrong answer is a shock, and the third one kills you.
-- **When you lose:** fight again, or go back to the levels.
+- **When you lose:** fight again, and it starts at once without the talk, or go back to the levels.
 - **When you win:** the box says "Won", and you can play it again.
 - **Later:** a boss for each chapter.
 
